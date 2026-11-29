@@ -9,11 +9,13 @@ test('the first visit shares the plan and a second person receives it', async ({
 
   await addActivity(a.page);
   await synced(a.page);
+  await expect(saved(a.page)).toContainText('saved by you');
   const withActivity = await cards(a.page).count();
   expect((await serverPlan(request)).body.version).toBe(2);
 
   const b = await join(PARTNER);
   await synced(b.page);
+  await expect(saved(b.page)).toContainText('saved by owner');
   await expect(cards(b.page)).toHaveCount(withActivity);
   expect((await serverPlan(request)).body.updatedBy).toBe(OWNER);
   expect([...a.errors, ...b.errors]).toEqual([]);

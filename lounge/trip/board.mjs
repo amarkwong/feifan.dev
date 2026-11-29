@@ -5,7 +5,7 @@ import {flightLine,paintAirlines} from './flight.mjs';
 import {boardLayout} from './layout.mjs';
 import {findCity,hydrateCityPhotos} from './cities.mjs';
 export function measure(){const fit=Math.max(14,($('#viewport').clientHeight-25)/count(S.state)),day=Math.max(fit,innerHeight*.3);S.scale=S.zoom<=100?fit+(day-fit)*S.zoom/100:day+(1344-day)*(S.zoom-100)/100;$('#scale-label').textContent=S.zoom===0?'Whole trip':`${Math.round(S.scale)}px / day`;$('#fit').classList.toggle('active',S.zoom===0);$('#detail').classList.toggle('active',S.zoom===100);$('#hours').classList.toggle('active',S.zoom===200)}
-export function layout(){const result=boardLayout(S.state);S.geometry=result.geometry;$('#canvas').style.width=result.width+'px';const labs=document.querySelectorAll('.lane-labels span');[result.xCountry,result.xCity,result.xActivity].forEach((x,i)=>{if(labs[i+1])labs[i+1].style.left=(x-$('#viewport').scrollLeft)+'px'});return result;}
+export function layout(){const result=boardLayout(S.state);S.geometry=result.geometry;$('#canvas').style.width=result.width+'px';const labs=document.querySelectorAll('.lane-labels span');[result.xCountry,result.xCity,result.xActivity,result.xHotel].forEach((x,i)=>{if(labs[i+1])labs[i+1].style.left=(x-$('#viewport').scrollLeft)+'px'});return result;}
 export function previewGeometry(plan){const g=boardLayout(plan).geometry;for(const x of plan.items){const el=document.querySelector(`[data-id="${x.id}"]`),box=g.get(x.id);if(el){el.style.top=x.start*S.scale+2+'px';el.style.height=Math.max(3,x.days*S.scale-3)+'px';el.style.left=box.left+'px';el.style.width=box.width+'px'}}}
 const nightsOf=x=>Math.max(1,Math.round(x.days));
 // Plain text (escaped) for the meta line; stays and flights carry their own extras.

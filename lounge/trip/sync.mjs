@@ -19,13 +19,18 @@ const LABELS = {
 
 // mode: sync | offline | local (no API) | denied | conflict | paused (server refused the plan)
 let mode = 'offline', connected = false, dirty = false, rev = 0, inflight = false, busy = false, deniedNotified = false;
-let remote = {version: 0, updatedBy: null}, pushTimer = null, offered = null;
+let remote = {version: 0, updatedBy: null, updatedAt: null}, pushTimer = null, offered = null;
 
 const readMeta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch { return {}; } };
 const writeMeta = () => { try { localStorage.setItem(META, JSON.stringify({version: remote.version, dirty})); } catch { /* storage unavailable */ } };
 const hasSavedLocalPlan = () => { try { return localStorage.getItem(KEY) !== null; } catch { return false; } };
 const who = email => String(email || '').split('@')[0] || 'Your partner';
-function show(kind) { const el = $('#saved'); el.textContent = LABELS[kind]; el.dataset.sync = kind; }
+function show(kind, {by = remote.updatedBy, at = remote.updatedAt, mine = false} = {}) {
+  const el = $('#saved');
+  el.textContent = kind === 'sync' && by ? `Shared plan · saved by ${mine ? 'you' : who(by)}` : LABELS[kind];
+  el.dataset.sync = kind;
+  el.title = kind === 'sync' && by ? `${mine ? 'Your' : `${who(by)}’s`} edit was saved${at ? ` · ${new Date(at).toLocaleString()}` : ''}` : '';
+}
 const fault = (kind, message) => Object.assign(new Error(message), {kind});
 
 async function call(method, query = '', body) {
@@ -51,7 +56,7 @@ function failed(error) {
 function adopt(data, {keepHistory = false} = {}) {
   S.state = validate(structuredClone(data.plan));
   if (!keepHistory) S.history = [];
-  remote = {version: data.version, updatedBy: data.updatedBy}; dirty = false;
+  remote = {version: data.version, updatedBy: data.updatedBy, updatedAt: data.updatedAt}; dirty = false;
   persist(true); writeMeta(); hooks.render();
 }
 
@@ -65,9 +70,9 @@ async function push() {
   try {
     const {status, data} = await call('PUT', '', {baseVersion: remote.version, plan: S.state});
     if (status === 200) {
-      remote = {version: data.version, updatedBy: data.updatedBy};
+      remote = {version: data.version, updatedBy: data.updatedBy, updatedAt: data.updatedAt};
       if (sent === rev) dirty = false;
-      mode = 'sync'; writeMeta(); show(dirty ? 'saving' : 'sync');
+      mode = 'sync'; writeMeta(); show(dirty ? 'saving' : 'sync', {mine: true});
     } else if (status === 409) {
       inflight = false; conflict(data.current, 'edited'); return;
     } else {
@@ -95,7 +100,7 @@ function useShared() {
 
 function keepMine() {
   $('#sync-dialog').close();
-  remote = {version: offered.version, updatedBy: offered.updatedBy}; mode = 'sync'; dirty = true; rev++;
+  remote = {version: offered.version, updatedBy: offered.updatedBy, updatedAt: offered.updatedAt}; mode = 'sync'; dirty = true; rev++;
   push();
 }
 
@@ -104,11 +109,11 @@ async function connect() {
   if (status !== 200) throw fault('none', 'unexpected status');
   const meta = readMeta(), known = meta.version !== undefined, hasEdits = dirty || meta.dirty;
   connected = true;
-  if (data.version === 0) { remote = {version: 0, updatedBy: null}; mode = 'sync'; dirty = true; rev++; await push(); return; }
+  if (data.version === 0) { remote = {version: 0, updatedBy: null, updatedAt: null}; mode = 'sync'; dirty = true; rev++; await push(); return; }
   if (JSON.stringify(S.state) === JSON.stringify(data.plan)) {
-    remote = {version: data.version, updatedBy: data.updatedBy}; dirty = false; writeMeta(); mode = 'sync'; show('sync'); return;
+    remote = {version: data.version, updatedBy: data.updatedBy, updatedAt: data.updatedAt}; dirty = false; writeMeta(); mode = 'sync'; show('sync'); return;
   }
-  if (hasEdits && known && meta.version === data.version) { remote = {version: data.version, updatedBy: data.updatedBy}; mode = 'sync'; dirty = true; rev++; await push(); return; }
+  if (hasEdits && known && meta.version === data.version) { remote = {version: data.version, updatedBy: data.updatedBy, updatedAt: data.updatedAt}; mode = 'sync'; dirty = true; rev++; await push(); return; }
   if (hasEdits || (!known && hasSavedLocalPlan())) { conflict(data, known ? 'edited' : 'first'); return; }
   adopt(data); mode = 'sync'; show('sync');
   if (known && meta.version !== data.version) notify(`Plan updated by ${who(data.updatedBy)}.`);
