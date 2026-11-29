@@ -20,7 +20,7 @@ test('add, undo, edit notes and delete with confirmation', async ({ join }) => {
   await page.click('#undo');
   await expect(cards(page)).toHaveCount(start);
 
-  await page.click('[data-id="xian"]', { position: { x: 20, y: 20 } });
+  await page.dblclick('[data-id="xian"]', { position: { x: 20, y: 20 } });
   await page.fill('textarea[name=notes]', 'hello notes');
   await page.click('#edit-form button[type=submit]');
   await expect(page.locator('[data-id="xian"] .card-note')).toHaveText('hello notes');
@@ -66,7 +66,7 @@ test('a city can be renamed in English or local script and receives its matched 
     contentType: 'application/json',
     body: JSON.stringify({query:{pages:{1:{title:'Beijing',thumbnail:{source:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Beijing_skyline.jpg/800px-Beijing_skyline.jpg'}}}}}),
   }));
-  await page.click('[data-id="xian"]', { position: { x: 20, y: 20 } });
+  await page.dblclick('[data-id="xian"]', { position: { x: 20, y: 20 } });
   await expect(page.locator('input[name=title]')).toBeVisible();
   await page.fill('input[name=title]', '北京');
   await page.click('#edit-form button[type=submit]');

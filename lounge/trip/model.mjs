@@ -27,6 +27,7 @@ export function validate(s){
   if(x.price!==undefined&&(!Number.isFinite(x.price)||x.price<0||x.price>1e7))throw Error('Price must be a positive number.');
   if(x.guests!==undefined&&(!Number.isInteger(x.guests)||x.guests<1||x.guests>12))throw Error('Guests must be between 1 and 12.');
   for(const k of ['brand','roomType','confirmation','airlineName','flightNo','address','currency','depAirport','arrAirport'])if(x[k]!==undefined&&(typeof x[k]!=='string'||x[k].length>300))throw Error('A card detail is too long.');
+  if(x.lane!==undefined&&!['country','city'].includes(x.lane))throw Error('Travel alignment must be country or city.');
   if(x.flightNo!==undefined&&!/^(?=[A-Z0-9]?[A-Z])[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(x.flightNo))throw Error('Flight numbers look like SQ246.');
   for(const k of ['depAirport','arrAirport'])if(x[k]!==undefined&&!/^[A-Z]{3}$/.test(x[k]))throw Error('Airport codes have three letters, like BNE.');
   for(const k of ['depLocal','arrLocal'])if(x[k]!==undefined&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x[k]))throw Error('Flight times must be dates with a time.');
@@ -114,4 +115,4 @@ export function starter(){const s=blank();s.items=[{id:'china',type:'country',ti
 
 // Content columns: country, city, activity, hotel. Outside all country stays,
 // international travel can align with the country column; otherwise use city left.
-export function travelLeft(s,travel,countryX=112,cityX=266){return s.items.some(x=>x.type==='country'&&overlap(x,travel))?cityX:countryX;}
+export function travelLeft(s,travel,countryX=112,cityX=266){if(travel.lane==='country')return countryX;if(travel.lane==='city')return cityX;return s.items.some(x=>x.type==='country'&&overlap(x,travel))?cityX:countryX;}

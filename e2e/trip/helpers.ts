@@ -23,11 +23,15 @@ export const cards = (page: Page) => page.locator('#cards .card');
 export const saved = (page: Page) => page.locator('#saved');
 export const synced = (page: Page) => expect(saved(page)).toHaveAttribute('data-sync', 'sync');
 
-/** Select Chengdu and add the first suggested activity. Returns the new card count. */
+/** Add an activity to Chengdu through the focused + flow. */
 export async function addActivity(page: Page) {
-  await page.click('[data-id="chengdu"]', { position: { x: 20, y: 20 } });
-  await page.click('[data-tab="activity"]');
-  await page.click('.pool-add >> nth=0');
+  await page.click('#add-card');
+  await page.selectOption('#add-type','activity');
+  await page.selectOption('select[name=parent]','chengdu');
+  await page.fill('#add-fields input[name=title]','Tea break');
+  await page.click('#add-submit');
+  await expect(page.locator('#detail-dialog')).toBeVisible();
+  await page.click('#close-detail');
 }
 
 export async function serverPlan(request: APIRequestContext, user = OWNER) {

@@ -16,4 +16,4 @@ export function get(id=S.selected){return S.state.items.find(x=>x.id===id)}
 export function ancestors(x){const arr=[];while(x){arr.unshift(x);x=get(x.parent)}return arr}
 export function context(type){const chain=ancestors(get());return chain.find(x=>x.type===type)||null}
 export function color(x){return x.type==='country'?x.title:(x.country||ancestors(x).find(y=>y.type==='country')?.title||'')}
-export function select(id,auto=true){S.selected=id;const x=get();if(auto&&x){if(x.type==='country')S.tab='city';if(x.type==='city')S.tab='activity';if(x.type==='activity')S.tab='activity';if(x.type==='logistics')S.tab=x.kind==='Hotel'?'hotel':'logistics';S.filter='';$('#search').value=''}hooks.render()}
+export function select(id){S.selected=id;hooks.render()}

@@ -43,7 +43,7 @@ test('simultaneous edits ask which version to keep; the shared version keeps min
 
   await addActivity(b.page);          // partner saves first (v2)
   await synced(b.page);
-  await a.page.click('[data-id="xian"]', { position: { x: 20, y: 20 } });
+  await a.page.dblclick('[data-id="xian"]', { position: { x: 20, y: 20 } });
   await a.page.fill('textarea[name=notes]', 'owner note');
   await a.page.click('#edit-form button[type=submit]'); // owner saves from stale v1
 
@@ -74,7 +74,7 @@ test('keeping mine replaces the shared plan', async ({ join, request }) => {
 
   await addActivity(b.page);
   await synced(b.page);
-  await a.page.click('[data-id="xian"]', { position: { x: 20, y: 20 } });
+  await a.page.dblclick('[data-id="xian"]', { position: { x: 20, y: 20 } });
   await a.page.fill('textarea[name=notes]', 'owner wins');
   await a.page.click('#edit-form button[type=submit]');
   await expect(a.page.locator('#sync-dialog')).toBeVisible();

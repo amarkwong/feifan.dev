@@ -6,15 +6,16 @@ import { OWNER } from './helpers';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 async function addHotel(page: Page) {
-  await page.click('[data-id="chengdu"]', { position: { x: 20, y: 20 } });
-  await page.click('[data-tab="hotel"]');
-  await page.click('.pool-add >> nth=0');
+  await page.click('#add-card');
+  await page.selectOption('#add-type','stay');
+  await page.selectOption('select[name=parent]','chengdu');
+  await page.click('#add-submit');
   await expect(page.locator('input[name=brand]')).toBeVisible();
 }
 async function addFlight(page: Page) {
-  await page.click('[data-id="chengdu"]', { position: { x: 20, y: 20 } });
-  await page.click('[data-tab="logistics"]');
-  await page.click('.pool-add >> nth=0'); // Flight
+  await page.click('#add-card');
+  await page.selectOption('#add-type','flight');
+  await page.click('#add-submit');
   await expect(page.locator('input[name=flightNo]')).toBeVisible();
 }
 const apply = (page: Page) => page.click('#edit-form button[type=submit]');
@@ -44,7 +45,7 @@ test.describe('stays', () => {
     await synced(page);
     await page.reload();
     await synced(page);
-    await page.click('#cards .card.hotel', { position: { x: 20, y: 20 } });
+    await page.dblclick('#cards .card.hotel', { position: { x: 20, y: 20 } });
     await expect(page.locator('input[name=confirmation]')).toHaveValue('AB12CD');
     await expect(page.locator('input[name=bookingUrl]')).toHaveValue('https://hyatt.example/booking');
     expect(errors).toEqual([]);
@@ -116,6 +117,7 @@ test.describe('stays', () => {
     await expect(page.locator('#photo-box')).toContainText('Your photo');
     await apply(page);
     await expect(page.locator('#cards .card.hotel .hotel-photo')).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+    await page.dblclick('#cards .card.hotel', { position: { x: 20, y: 20 } });
     await page.click('#photo-clear');
     await apply(page);
     await expect(page.locator('#cards .card.hotel .hotel-photo')).toHaveCount(0);
@@ -179,7 +181,8 @@ test.describe('flights', () => {
     await apply(page);
     await expect(page.locator('#cards .card.travel .flight-line')).toContainText('CZ306 · BNE 11:00 → CAN 18:30');
 
-    // The edited card stays selected after Apply, so its editor is still open.
+    await page.locator('#cards .card.travel').last().dblclick({ force: true });
+    await expect(page.locator('#detail-dialog')).toBeVisible();
     await expect(page.locator('input[name=flightNo]')).toHaveValue('CZ306');   // really the card we just edited
     await page.fill('input[name=flightNo]', 'hello');
     await apply(page);
@@ -190,12 +193,14 @@ test.describe('flights', () => {
     await expect(page.locator('#toast')).toContainText('three letters');
   });
 
-  test('rail and transfer cards do not show flight fields', async ({ join }) => {
+  test('a flight can move from the default country column to the city column', async ({ join }) => {
     const { page } = await join(OWNER);
-    await page.click('[data-id="chengdu"]', { position: { x: 20, y: 20 } });
-    await page.click('[data-tab="logistics"]');
-    await page.click('.pool-add >> nth=1'); // Railway
-    await expect(page.locator('input[name=departure]')).toBeVisible();
-    await expect(page.locator('input[name=flightNo]')).toHaveCount(0);
+    await addFlight(page);
+    await expect(page.locator('select[name=lane]')).toHaveValue('country');
+    await page.selectOption('select[name=lane]','city');
+    await apply(page);
+    const left=await page.locator('#cards .card.travel').last().evaluate(el=>(el as HTMLElement).style.left);
+    const cityLeft=await page.locator('[data-id="chengdu"]').evaluate(el=>(el as HTMLElement).style.left);
+    expect(left).toBe(cityLeft);
   });
 });
