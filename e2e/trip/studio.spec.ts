@@ -76,3 +76,14 @@ test('a city can be renamed in English or local script and receives its matched 
   await expect(image).not.toHaveAttribute('hidden', '');
   expect(a.errors).toEqual([]);
 });
+
+test('the city picker has one English-keyed suggestion per city', async ({ join }) => {
+  const { page } = await join(OWNER);
+  await page.click('#add-card');
+  await page.selectOption('#add-type', 'city');
+  const options = page.locator('#add-cities option');
+  const values = await options.evaluateAll(nodes => nodes.map(node => (node as HTMLOptionElement).value));
+  expect(new Set(values).size).toBe(values.length);
+  await expect(page.locator('#add-cities option[value="Chengdu"]')).toHaveCount(1);
+  await expect(page.locator('#add-cities option[value="Chengdu"]')).toHaveAttribute('label', '成都');
+});

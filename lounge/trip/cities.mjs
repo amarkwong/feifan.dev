@@ -21,6 +21,9 @@ const localImageNames={Chengdu:'Anshun Bridge','Xi’an':'Giant Wild Goose Pagod
 const normalise=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’'`·.\-\s]/g,'');
 const rows=[...china.map(x=>['China',...x]),...japan.map(x=>['Japan',...x])];
 export const cityCatalogue=rows.map(([country,name,local,aliases=[],wikiTitle])=>({country,name,local,aliases,wikiTitle:wikiTitle||aliases.find(x=>/County|City|Jiangxi/.test(x))||name,localFile:localFiles[name],imageName:localImageNames[name]}));
+// One datalist row per city. English is the stable value/key; the local name is
+// searchable display text instead of a second, duplicate option.
+export const citySuggestions=cityCatalogue.map(({name,local,country})=>({value:name,label:local,country}));
 const lookup=new Map();for(const city of cityCatalogue)for(const key of [city.name,city.local,...city.aliases])lookup.set(normalise(key),city);
 export const findCity=value=>lookup.get(normalise(value))||null;
 export const cityNames=country=>cityCatalogue.filter(x=>x.country===country).map(x=>x.name);

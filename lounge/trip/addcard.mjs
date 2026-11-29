@@ -2,7 +2,7 @@ import {$,esc,placeName} from './util.mjs';
 import {S,get} from './store.mjs';
 import {add} from './actions.mjs';
 import {cities} from './data.mjs';
-import {cityCatalogue} from './cities.mjs';
+import {citySuggestions} from './cities.mjs';
 
 const parentOptions=type=>{
  const wanted=type==='city'?'country':'city';
@@ -11,7 +11,7 @@ const parentOptions=type=>{
 function parentField(type){const label=type==='city'?'COUNTRY':'CITY',options=parentOptions(type);return `<label class="dialog-field">${label}<select name="parent" required><option value="">Choose ${label.toLowerCase()}…</option>${options}</select></label>${options?'':`<p class="add-warning">Add a ${label.toLowerCase()} first.</p>`}`}
 function fields(type){
  if(type==='country')return `<label class="dialog-field">COUNTRY<select name="title" required><option value="China">China · 中国</option><option value="Japan">Japan · 日本</option></select></label>`;
- if(type==='city')return `${parentField(type)}<label class="dialog-field">CITY NAME<input name="title" list="add-cities" maxlength="120" placeholder="English or local name" required></label><datalist id="add-cities">${cityCatalogue.flatMap(c=>[`<option value="${esc(c.name)}">${esc(c.local)}</option>`,`<option value="${esc(c.local)}">${esc(c.name)}</option>`]).join('')}</datalist>`;
+ if(type==='city')return `${parentField(type)}<label class="dialog-field">CITY NAME<input name="title" list="add-cities" maxlength="120" placeholder="English or local name" required></label><datalist id="add-cities">${citySuggestions.map(c=>`<option value="${esc(c.value)}" label="${esc(c.label)}"></option>`).join('')}</datalist>`;
  if(type==='flight')return `<p class="type-note">Flights start in column one. Double-click the new card to add its flight number, route, times and change alignment.</p><label class="dialog-field">CARD NAME<input name="title" value="New flight" maxlength="120" required></label>`;
  if(type==='stay')return `${parentField(type)}<label class="dialog-field">PROPERTY NAME<input name="title" value="New stay" maxlength="120" required></label>`;
  if(type==='activity')return `${parentField(type)}<label class="dialog-field">ACTIVITY NAME<input name="title" value="New activity" maxlength="120" required></label>`;
