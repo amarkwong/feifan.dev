@@ -20,7 +20,7 @@ export function validate(s){
  if(!s||s.version!==1||!/^\d{4}-\d{2}-\d{2}$/.test(s.start)||!/^\d{4}-\d{2}-\d{2}$/.test(s.end)||!Number.isFinite(count(s))||count(s)<1||count(s)>90)throw Error('Choose a trip between 1 and 90 days.');
  if(!Array.isArray(s.items)||s.items.length>180)throw Error('This prototype supports up to 180 cards.');
  const ids=new Set();
- for(const x of s.items){if(typeof x.id!=='string'||ids.has(x.id))throw Error('Invalid or duplicate card ID.');ids.add(x.id);if(!['country','city','activity','logistics'].includes(x.type)||typeof x.title!=='string'||x.title.length>120||!onGrid(x.start)||!onGrid(x.days)||x.start<0||x.days<STEP||slots(x.start)+slots(x.days)>count(s)*48||!Number.isFinite(x.width)||x.width<110||x.width>320)throw Error('Cards must fit the trip, with a minimum of 30 minutes.');}
+ for(const x of s.items){if(typeof x.id!=='string'||ids.has(x.id))throw Error('Invalid or duplicate card ID.');ids.add(x.id);if(!['country','city','activity','logistics'].includes(x.type)||typeof x.title!=='string'||x.title.length>120||!onGrid(x.start)||!onGrid(x.days)||x.start<0||x.days<STEP||slots(x.start)+slots(x.days)>(count(s)+30)*48||!Number.isFinite(x.width)||x.width<110||x.width>320)throw Error('Cards need 30-minute increments and may extend at most 30 days beyond the trip boundary.');}
  for(const x of s.items){
   if(x.image!==undefined&&(!x.image||typeof x.image!=='object'||!safeImageSrc(x.image.src)||(x.image.link!==undefined&&!safeLink(x.image.link))||(x.image.credit!==undefined&&(typeof x.image.credit!=='string'||x.image.credit.length>200))))throw Error('This photo is not allowed. Upload one or choose a suggested photo.');
   if(x.bookingUrl!==undefined&&!safeLink(x.bookingUrl))throw Error('Booking links must start with https://');
@@ -28,6 +28,7 @@ export function validate(s){
   if(x.guests!==undefined&&(!Number.isInteger(x.guests)||x.guests<1||x.guests>12))throw Error('Guests must be between 1 and 12.');
   for(const k of ['brand','roomType','confirmation','airlineName','flightNo','address','currency','depAirport','arrAirport'])if(x[k]!==undefined&&(typeof x[k]!=='string'||x[k].length>300))throw Error('A card detail is too long.');
   if(x.lane!==undefined&&!['country','city'].includes(x.lane))throw Error('Travel alignment must be country or city.');
+  if(x.durationUnit!==undefined&&!['hour','day'].includes(x.durationUnit))throw Error('City duration unit must be hours or days.');
   if(x.flightNo!==undefined&&!/^(?=[A-Z0-9]?[A-Z])[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(x.flightNo))throw Error('Flight numbers look like SQ246.');
   for(const k of ['depAirport','arrAirport'])if(x[k]!==undefined&&!/^[A-Z]{3}$/.test(x[k]))throw Error('Airport codes have three letters, like BNE.');
   for(const k of ['depLocal','arrLocal'])if(x[k]!==undefined&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x[k]))throw Error('Flight times must be dates with a time.');
@@ -52,6 +53,27 @@ function scaleChildren(items,owner,newStart,newDays){
  const mapped=new Map();let previous=-1;
  edges.forEach((edge,i)=>{const at=Math.max(previous+1,Math.min(newLength-(edges.length-1-i),Math.round(edge/oldLength*newLength)));mapped.set(edge,at);previous=at});
  for(const c of children){const a=mapped.get(slots(c.start)-oldStart),b=mapped.get(end(c)-oldStart);c.start=(start+a)/48;c.days=(b-a)/48;if(c.baseStay){const bs=slots(c.baseStay.start)-oldStart,be=bs+slots(c.baseStay.days);const ns=start+Math.round(bs/oldLength*newLength),ne=start+Math.round(be/oldLength*newLength);c.baseStay={start:ns/48,days:(ne-ns)/48}}}
+}
+
+// Keep city stays magnetised. Growing a city pushes every later stay without
+// changing its duration; shortening it lets the next stay expand upward into
+// the released time. Descendants follow their city, and the country grows only
+// when required so overflow remains visible rather than being silently squeezed.
+function cascadeCityResize(items,city,newStart,newDays){
+ const siblings=items.filter(x=>x.type==='city'&&x.parent===city.parent).sort((a,b)=>slots(a.start)-slots(b.start)),index=siblings.findIndex(x=>x.id===city.id);
+ if(index<0)return;
+ const following=siblings.slice(index+1),next=following[0],edge=slots(newStart)+slots(newDays);
+ if(next&&edge>slots(next.start)){
+  const delta=edge-slots(next.start),shifted=new Set(following.map(x=>x.id));
+  for(const c of following){const at=(slots(c.start)+delta)/48;scaleChildren(items,c,at,c.days);c.start=at}
+  for(const t of items.filter(isTravel))if(shifted.has(t.fromCityId)&&shifted.has(t.toCityId))t.start=(slots(t.start)+delta)/48;
+ }else if(next&&edge<slots(next.start)){
+  const oldEnd=end(next);if(oldEnd-edge<1)throw Error(`${next.title} needs at least 30 minutes.`);
+  next.start=edge/48;next.days=(oldEnd-edge)/48;
+  if(next.baseStay){next.baseStay.start=next.start;next.baseStay.days=next.days}
+ }
+ const country=items.find(x=>x.id===city.parent),lastEnd=Math.max(edge,...siblings.filter(x=>x.id!==city.id).map(end));
+ if(country&&lastEnd>end(country))country.days=(lastEnd-slots(country.start))/48;
 }
 
 export function connectionAt(s,day,preferredId=null){
@@ -98,6 +120,7 @@ export function change(s,id,patch){
   if(!incoming)x.baseStay.start=a;
   x.baseStay.days=snap((outgoing?originalEnd:a+d)-x.baseStay.start);
  }
+ if(x.type==='city'&&!x.baseStay&&(slots(a)!==slots(x.start)||slots(d)!==slots(x.days)))cascadeCityResize(next.items,x,a,d);
  scaleChildren(next.items,x,a,d);
  if(x.type==='country'&&patch.width!==undefined)for(const c of descendants(next.items,id).filter(c=>c.type==='city'))c.width=Math.max(110,Math.min(320,Math.round(c.width*patch.width/x.width)));
  if(x.type==='city'&&patch.title!==undefined&&patch.title!==x.title)for(const child of descendants(next.items,id))if(child.type==='activity'&&child.city===x.title)child.city=patch.title;

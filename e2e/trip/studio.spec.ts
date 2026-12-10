@@ -49,13 +49,12 @@ test('zoom views and keyboard moves still work', async ({ join }) => {
   await activity.focus();
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => page.locator('#cards .card.activity').first().evaluate(el => (el as HTMLElement).style.top)).not.toBe(before);
-  // A move the plan forbids is refused with a message and nothing changes.
+  // The final stay can move beyond its original parent edge; the country grows with it.
   const lastStay = page.locator('[data-id="shanghai-return"]');
   const lastStayTop = await lastStay.evaluate(el => (el as HTMLElement).style.top);
   await lastStay.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#toast')).toContainText(/parent dates/i);
-  expect(await lastStay.evaluate(el => (el as HTMLElement).style.top)).toBe(lastStayTop);
+  await expect.poll(() => lastStay.evaluate(el => (el as HTMLElement).style.top)).not.toBe(lastStayTop);
   expect(a.errors).toEqual([]);
 });
 
@@ -101,5 +100,55 @@ test('travel cities are free-form while timeline stay linking is optional', asyn
   await page.dblclick('[data-id="mu716"]', { force: true });
   await expect(page.locator('input[name=departure]')).toHaveValue('Gold Coast');
   await expect(page.locator('input[name=arrival]')).toHaveValue('Shanghai Hongqiao');
+  expect(errors).toEqual([]);
+});
+
+test('city duration switches between days and hours and pushes later stays', async ({ join }) => {
+  const { page, errors } = await join(OWNER);
+  const later = page.locator('[data-id="xian"]');
+  const before = await later.evaluate(el => (el as HTMLElement).style.top);
+  await page.dblclick('[data-id="chongqing"]', { position: { x: 20, y: 20 } });
+  await expect(page.locator('input[name=durationUnit]')).toHaveValue('day');
+  await expect(page.locator('input[name=duration]')).toHaveValue('2.5');
+  await page.click('.unit-toggle button[data-unit="hour"]');
+  await expect(page.locator('input[name=duration]')).toHaveValue('60');
+  await page.fill('input[name=duration]', '72');
+  await page.click('#edit-form button[type=submit]');
+  await expect.poll(() => later.evaluate(el => (el as HTMLElement).style.top)).not.toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('a city beyond the return boundary stays visible with a dashed warning', async ({ join }) => {
+  const { page, errors } = await join(OWNER);
+  await page.dblclick('[data-id="shanghai-return"]', { position: { x: 20, y: 20 } });
+  await page.fill('input[name=duration]', '3');
+  await page.click('#edit-form button[type=submit]');
+  await expect(page.locator('[data-id="shanghai-return"]')).toHaveClass(/overflow/);
+  await expect(page.locator('[data-id="shanghai-return"]')).toHaveAttribute('title', /exceeds return boundary/);
+  expect(errors).toEqual([]);
+});
+
+test('shorter city stay magnetically expands the next city', async ({ join }) => {
+  const { page, errors } = await join(OWNER);
+  await page.dblclick('[data-id="chongqing"]', { position: { x: 20, y: 20 } });
+  await page.fill('input[name=duration]', '2');
+  await page.click('#edit-form button[type=submit]');
+  await page.dblclick('[data-id="xian"]', { position: { x: 20, y: 20 } });
+  await expect(page.locator('input[name=duration]')).toHaveValue('3');
+  expect(errors).toEqual([]);
+});
+
+test('Rail is an add-card type and connects the selected city to the next stay', async ({ join }) => {
+  const { page, errors } = await join(OWNER);
+  await page.click('[data-id="shanghai"]', { position: { x: 20, y: 20 } });
+  await page.click('#add-card');
+  await page.selectOption('#add-type', 'rail');
+  await expect(page.locator('#add-fields')).toContainText('connects the selected city');
+  await page.click('#add-submit');
+  await expect(page.locator('#detail-dialog')).toBeVisible();
+  await expect(page.locator('select[name=lane]')).toHaveValue('city');
+  await expect(page.locator('input[name=departure]')).toHaveValue('Shanghai');
+  await expect(page.locator('input[name=arrival]')).toHaveValue('Suzhou');
+  await expect(page.locator('input[name=connect]')).toBeChecked();
   expect(errors).toEqual([]);
 });
