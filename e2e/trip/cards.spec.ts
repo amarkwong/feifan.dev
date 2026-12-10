@@ -8,7 +8,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 async function addHotel(page: Page) {
   await page.click('#add-card');
   await page.selectOption('#add-type','stay');
-  await page.selectOption('select[name=parent]','chengdu');
+  await page.selectOption('select[name=parent]','chongqing');
   await page.click('#add-submit');
   await expect(page.locator('input[name=brand]')).toBeVisible();
 }
@@ -146,7 +146,7 @@ test.describe('flights', () => {
     await expect(page.locator('input[name=date]')).toHaveValue(/T09:30$/);
 
     await apply(page);
-    const card = page.locator('#cards .card.travel:has(.flight-line)'); // the starter route also has a "Flight home" card
+    const card = page.locator('#cards .card.travel:has(.flight-line)').last(); // the starter route also has confirmed MU flights
     await expect(card.locator('.flight-line')).toContainText('SQ246 · BNE 09:35 → SIN 15:20');
     await expect(card.locator('.airline')).toHaveText('SQ');
     await expect(card.locator('.airline')).toHaveCSS('background-color', 'rgb(26, 43, 95)'); // painted despite the no-inline-style CSP
@@ -179,7 +179,7 @@ test.describe('flights', () => {
     await page.fill('input[name=depLocal]', '2026-12-30T11:00');
     await page.fill('input[name=arrLocal]', '2026-12-30T18:30');
     await apply(page);
-    await expect(page.locator('#cards .card.travel .flight-line')).toContainText('CZ306 · BNE 11:00 → CAN 18:30');
+    await expect(page.locator('#cards .card.travel .flight-line').last()).toContainText('CZ306 · BNE 11:00 → CAN 18:30');
 
     await page.locator('#cards .card.travel').last().dblclick({ force: true });
     await expect(page.locator('#detail-dialog')).toBeVisible();
@@ -200,7 +200,7 @@ test.describe('flights', () => {
     await page.selectOption('select[name=lane]','city');
     await apply(page);
     const left=await page.locator('#cards .card.travel').last().evaluate(el=>(el as HTMLElement).style.left);
-    const cityLeft=await page.locator('[data-id="chengdu"]').evaluate(el=>(el as HTMLElement).style.left);
+    const cityLeft=await page.locator('[data-id="chongqing"]').evaluate(el=>(el as HTMLElement).style.left);
     expect(left).toBe(cityLeft);
   });
 });

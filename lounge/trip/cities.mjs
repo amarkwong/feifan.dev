@@ -16,8 +16,8 @@ const japan=[
  ['Kobe','神戸'],['Himeji','姫路'],['Okayama','岡山'],['Kurashiki','倉敷'],['Naoshima','直島',[],'Naoshima, Kagawa'],['Takamatsu','高松'],['Matsuyama','松山'],['Kochi','高知',['Kōchi'],'Kōchi (city)'],['Nagasaki','長崎'],['Kumamoto','熊本'],
  ['Beppu','別府'],['Yufuin','由布院',['Yufu'],'Yufuin'],['Kagoshima','鹿児島'],['Yakushima','屋久島'],['Naha','那覇'],['Ishigaki','石垣',[],'Ishigaki, Okinawa']
 ];
-const localFiles={Chengdu:'chengdu.jpg','Xi’an':'xian.jpg',Guangzhou:'guangzhou.jpg',Xiapu:'xiapu.jpg',Fuzhou:'fuzhou.jpg',Shanghai:'shanghai.jpg',Kyoto:'kyoto.jpg',Tokyo:'tokyo.jpg'};
-const localImageNames={Chengdu:'Anshun Bridge','Xi’an':'Giant Wild Goose Pagoda',Guangzhou:'Canton Tower',Xiapu:'Xiapu coast',Fuzhou:'Three Lanes and Seven Alleys',Shanghai:'Pudong skyline',Kyoto:'Yasaka Pagoda',Tokyo:'Tokyo Tower'};
+const localFiles={Beijing:'beijing.jpg',Chongqing:'chongqing.jpg',Suzhou:'suzhou.jpg',Chengdu:'chengdu.jpg','Xi’an':'xian.jpg',Guangzhou:'guangzhou.jpg',Xiapu:'xiapu.jpg',Fuzhou:'fuzhou.jpg',Shanghai:'shanghai.jpg',Kyoto:'kyoto.jpg',Tokyo:'tokyo.jpg'};
+const localImageNames={Beijing:'Beijing CBD skyline',Chongqing:'Hongya Cave at night',Suzhou:'Gate of the Orient',Chengdu:'Anshun Bridge','Xi’an':'Giant Wild Goose Pagoda',Guangzhou:'Canton Tower',Xiapu:'Xiapu coast',Fuzhou:'Three Lanes and Seven Alleys',Shanghai:'Pudong skyline',Kyoto:'Yasaka Pagoda',Tokyo:'Tokyo Tower'};
 const normalise=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’'`·.\-\s]/g,'');
 const rows=[...china.map(x=>['China',...x]),...japan.map(x=>['Japan',...x])];
 export const cityCatalogue=rows.map(([country,name,local,aliases=[],wikiTitle])=>({country,name,local,aliases,wikiTitle:wikiTitle||aliases.find(x=>/County|City|Jiangxi/.test(x))||name,localFile:localFiles[name],imageName:localImageNames[name]}));

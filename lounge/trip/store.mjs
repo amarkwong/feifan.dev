@@ -1,8 +1,8 @@
 import {$,fmt} from './util.mjs';
-import {timeAt,validate,starter} from './model.mjs';
+import {timeAt,validate,chinaStarter} from './model.mjs';
 export const KEY='homeward-studio-v1';
 // Shared mutable app state. Modules read/write S.* instead of file-level variables.
-export const S={state:starter(),history:[],selected:null,tab:'country',filter:'',zoom:0,scale:24,drag:null,ghost:null,toastTimer:null,saveError:false,geometry:new Map(),pending:null,confirmAction:null};
+export const S={state:chinaStarter(),history:[],selected:null,tab:'country',filter:'',zoom:0,scale:24,drag:null,ghost:null,toastTimer:null,saveError:false,geometry:new Map(),pending:null,confirmAction:null};
 // app.js registers the real render(); modules call hooks.render() to avoid import cycles.
 // sync.mjs sets hooks.persisted to push local edits to the shared plan.
 export const hooks={render(){},persisted(){}};

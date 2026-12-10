@@ -23,11 +23,11 @@ export const cards = (page: Page) => page.locator('#cards .card');
 export const saved = (page: Page) => page.locator('#saved');
 export const synced = (page: Page) => expect(saved(page)).toHaveAttribute('data-sync', 'sync');
 
-/** Add an activity to Chengdu through the focused + flow. */
+/** Add an activity to Chongqing through the focused + flow. */
 export async function addActivity(page: Page) {
   await page.click('#add-card');
   await page.selectOption('#add-type','activity');
-  await page.selectOption('select[name=parent]','chengdu');
+  await page.selectOption('select[name=parent]','chongqing');
   await page.fill('#add-fields input[name=title]','Tea break');
   await page.click('#add-submit');
   await expect(page.locator('#detail-dialog')).toBeVisible();

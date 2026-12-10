@@ -1,6 +1,6 @@
 import {$,isTravel} from './util.mjs';
 import {S,KEY,hooks,ask,notify,commit,get,select,undo} from './store.mjs';
-import {STEP,validate,change,starter} from './model.mjs';
+import {STEP,validate,change,chinaStarter} from './model.mjs';
 import {layout,renderBoard} from './board.mjs';
 import {renderInspector,deleteSelected} from './inspector.mjs';
 import {inferRoute} from './actions.mjs';
@@ -26,6 +26,6 @@ $('#zoom').oninput=e=>setZoom(Number(e.target.value));$('#fit').onclick=()=>{set
 $('#hours').onclick=()=>{setZoom(200);if(get())$('#viewport').scrollTop=get().start*S.scale};
 $('#undo').onclick=undo;
 $('#dates').onsubmit=e=>{e.preventDefault();const start=$('#start').value,end=$('#end').value;const next=structuredClone(S.state);next.start=start;next.end=end;if(!commit(next,'Trip dates updated. Cards keep their relative days.')){$('#start').value=S.state.start;$('#end').value=S.state.end}};
-$('#new').onclick=()=>ask('Clear all cards? You can undo this.',()=>{const next={...S.state,items:[]};S.selected=null;S.tab='country';commit(next,'A clean canvas. Start with a country.')});$('#starter').onclick=()=>ask('Replace this plan with the suggested route? You can undo this.',()=>{S.selected=null;S.tab='country';commit(starter(),'Suggested route loaded. No activities or bookings are committed.')});$('#confirm-cancel').onclick=()=>$('#confirm-dialog').close();$('#confirm-yes').onclick=()=>{const action=S.confirmAction;$('#confirm-dialog').close();S.confirmAction=null;action?.()};
+$('#new').onclick=()=>ask('Clear all cards? You can undo this.',()=>{const next={...S.state,items:[]};S.selected=null;S.tab='country';commit(next,'A clean canvas. Start with a country.')});$('#starter').onclick=()=>ask('Replace this plan with the China-only suggested route? You can undo this.',()=>{S.selected=null;S.tab='country';commit(chinaStarter(),'China route loaded. Changsha and Harbin remain optional; no activities or bookings are committed.')});$('#confirm-cancel').onclick=()=>$('#confirm-dialog').close();$('#confirm-yes').onclick=()=>{const action=S.confirmAction;$('#confirm-dialog').close();S.confirmAction=null;action?.()};
 $('#export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({...S.state,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='homeward-itinerary.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};$('#help').onclick=()=>$('#help-dialog').showModal();$('#close-help').onclick=$('#close-help-bottom').onclick=()=>$('#help-dialog').close();let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{renderBoard();hydrateHotelLogos($('#cards'))},100)});render();if(S.saveError)notify('Saved plan could not be read. Showing a fresh suggested route; changes save locally.');
 $('#close-detail').onclick=()=>$('#detail-dialog').close();initAddCard();initSync();

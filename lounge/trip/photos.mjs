@@ -1,4 +1,31 @@
 export const photos={
+  "Beijing": {
+    "file": "beijing.jpg",
+    "name": "Beijing CBD skyline",
+    "source": "https://commons.wikimedia.org/wiki/File:Skyline_of_Beijing_CBD_with_B-5906_approaching_(20211016171955)_(1).jpg",
+    "artist": "N509FZ",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "changes": "Displayed with responsive cropping; source photograph unaltered."
+  },
+  "Chongqing": {
+    "file": "chongqing.jpg",
+    "name": "Hongya Cave at night",
+    "source": "https://commons.wikimedia.org/wiki/File:September_2025_in_Chongqing_05.jpg",
+    "artist": "Renek78",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Displayed with responsive cropping; source photograph unaltered."
+  },
+  "Suzhou": {
+    "file": "suzhou.jpg",
+    "name": "Gate of the Orient",
+    "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%9C%E6%96%B9%E4%B9%8B%E9%97%A81.jpg",
+    "artist": "铁头娃蛤蛤",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Displayed with responsive cropping; source photograph unaltered."
+  },
   "Chengdu": {
     "file": "chengdu.jpg",
     "name": "Anshun Bridge",

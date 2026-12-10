@@ -113,6 +113,27 @@ export function remove(s,id){
 export function blank(){return {version:1,start:'2026-12-26',end:'2027-01-15',items:[]}}
 export function starter(){const s=blank();s.items=[{id:'china',type:'country',title:'China',start:0,days:12,width:130,parent:null},{id:'japan',type:'country',title:'Japan',start:12,days:7,width:130,parent:null}];for(const [id,title,parent,start,days]of[['chengdu','Chengdu','china',0,4],['xian','Xi’an','china',4,3],['xiapu','Xiapu','china',7,4],['fuzhou','Fuzhou','china',11,1],['kyoto','Kyoto','japan',12,3],['tokyo','Tokyo','japan',15,4]])s.items.push({id,type:'city',title,parent,start,days,width:160,country:parent==='china'?'China':'Japan'});s.items.push({id:'homeflight',type:'logistics',title:'Flight home · SQ / CZ',start:19,days:1,width:190,parent:null,kind:'Flight',departure:'Tokyo',arrival:'Brisbane',notes:'Tokyo → Brisbane via Singapore or Guangzhou. Exact flights not selected.'});return validate(s)}
 
+// The live page starts with the confirmed China-only holiday. Optional cities live in
+// the notes instead of being forced into an already full 16-night itinerary.
+export function chinaStarter(){
+ const s={version:1,start:'2026-12-28',end:'2027-01-14',items:[]};
+ s.items.push({id:'china',type:'country',title:'China',start:39/48,days:771/48,width:130,parent:null,notes:'Relaxed core route. Changsha can replace Chongqing or Xi’an; add Harbin only if energy, winter weather and travel time allow.'});
+ for(const [id,title,start,days]of[
+  ['shanghai','Shanghai',39/48,105/48],
+  ['suzhou','Suzhou',3,72/48],
+  ['xiapu','Xiapu',4.5,3],
+  ['chongqing','Chongqing',7.5,2.5],
+  ['xian','Xi’an',10,2.5],
+  ['beijing','Beijing',12.5,3],
+  ['shanghai-return','Shanghai',15.5,66/48],
+ ])s.items.push({id,type:'city',title,parent:'china',start,days,width:160,country:'China'});
+ s.items.push(
+  {id:'mu716',type:'logistics',kind:'Flight',title:'MU716 · Brisbane → Shanghai',start:22/48,days:21/48,width:190,parent:null,lane:'country',departure:'Brisbane',arrival:'Shanghai',flightNo:'MU716',airlineName:'China Eastern Airlines',depAirport:'BNE',arrAirport:'PVG',notes:'Confirmed flight date: 28 Dec 2026. Add the exact local departure and arrival times after checking the booking.'},
+  {id:'mu715',type:'logistics',kind:'Flight',title:'MU715 · Shanghai → Brisbane',start:16+42/48,days:20/48,width:190,parent:null,lane:'country',departure:'Shanghai',arrival:'Brisbane',flightNo:'MU715',airlineName:'China Eastern Airlines',depAirport:'PVG',arrAirport:'BNE',notes:'Confirmed flight date: 13 Jan 2027; arrival is on 14 Jan. Add the exact local times after checking the booking.'},
+ );
+ return validate(s);
+}
+
 // Content columns: country, city, activity, hotel. Outside all country stays,
 // international travel can align with the country column; otherwise use city left.
 export function travelLeft(s,travel,countryX=112,cityX=266){if(travel.lane==='country')return countryX;if(travel.lane==='city')return cityX;return s.items.some(x=>x.type==='country'&&overlap(x,travel))?cityX:countryX;}
