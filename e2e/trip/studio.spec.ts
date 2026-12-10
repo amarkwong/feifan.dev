@@ -152,3 +152,24 @@ test('Rail is an add-card type and connects the selected city to the next stay',
   await expect(page.locator('input[name=connect]')).toBeChecked();
   expect(errors).toEqual([]);
 });
+
+test('a 30-minute rail card has an interactive hover summary', async ({ join }) => {
+  const { page, errors } = await join(OWNER);
+  await page.click('[data-id="shanghai"]', { position: { x: 20, y: 20 } });
+  await page.click('#add-card');
+  await page.selectOption('#add-type', 'rail');
+  await page.click('#add-submit');
+  await page.fill('input[name=hours]', '0.5');
+  await page.click('#edit-form button[type=submit]');
+  await page.click('#detail');
+  const rail=page.locator('.card.travel').filter({hasText:'Shanghai → Suzhou'});
+  await rail.hover();
+  const tip=page.locator('#card-tooltip');
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('Shanghai → Suzhou');
+  await expect(tip).toContainText('30m');
+  await tip.dblclick();
+  await expect(page.locator('#detail-dialog')).toBeVisible();
+  await expect(page.locator('input[name=hours]')).toHaveValue('0.5');
+  expect(errors).toEqual([]);
+});
