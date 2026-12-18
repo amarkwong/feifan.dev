@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="theme-color" content="#133c34" />
+    <title>Swim Sync · Feifan’s Lounge</title>
+    <meta name="description" content="Keep podcasts organised on an OpenSwim Pro." />
+    <link rel="stylesheet" href="./style.css?v=1" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/"><span aria-hidden="true">f</span> Feifan’s Lounge</a>
+      <span class="private-label">Private tool</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Podcasts for the pool</p>
+          <h1>Plug in. Pick up.<br />Go swim.</h1>
+          <p class="hero-copy">Swim Sync puts new podcast episodes on your OpenSwim Pro without reorganising the episodes already there.</p>
+        </div>
+        <div class="device-illustration" aria-hidden="true"><span></span><i></i><b>SWIM<br />PRO</b></div>
+      </section>
+
+      <section class="browser-warning" id="browser-warning" hidden>
+        <strong>Open this page in Chrome or Edge on your Mac.</strong>
+        <span>Folder access is not available in this browser.</span>
+      </section>
+
+      <section class="connect-panel" aria-labelledby="connect-title">
+        <div class="step-copy">
+          <p class="eyebrow">Connect your player</p>
+          <h2 id="connect-title">Ready when your OpenSwim is.</h2>
+          <ol>
+            <li>Connect it to your Mac with its data cable.</li>
+            <li>Wait for <strong>SWIM PRO</strong> to appear in Finder.</li>
+            <li>Choose that drive below. Your Mac will ask for permission.</li>
+          </ol>
+        </div>
+        <div class="connection-state">
+          <div class="device-status"><span class="status-dot" id="status-dot"></span><div><small>DEVICE</small><strong id="device-name">Not connected</strong></div></div>
+          <button class="primary" id="choose-device" type="button">Choose SWIM PRO</button>
+          <button class="secondary" id="sync-now" type="button" disabled>Sync new episodes</button>
+          <p id="permission-note">The selected folder stays private to this browser.</p>
+        </div>
+      </section>
+
+      <section class="library" aria-labelledby="library-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">Your library</p><h2 id="library-title">Podcast subscriptions</h2></div>
+          <button class="outline" id="show-add-feed" type="button">Add podcast</button>
+        </div>
+
+        <form class="add-feed" id="add-feed" hidden>
+          <label for="feed-url">Podcast RSS address</label>
+          <div><input id="feed-url" name="url" type="url" required placeholder="https://example.com/podcast.xml" /><button class="primary" type="submit">Add feed</button></div>
+          <p>Paste the show’s RSS address. Swim Sync will read its title and newest episodes.</p>
+        </form>
+
+        <div class="feed-list" id="feed-list" aria-live="polite"></div>
+      </section>
+
+      <section class="activity" aria-labelledby="activity-title">
+        <div class="section-heading"><div><p class="eyebrow">Latest activity</p><h2 id="activity-title">Sync report</h2></div><span id="last-sync">Never synced</span></div>
+        <div class="progress" id="progress" hidden><div><span id="progress-bar"></span></div><p id="progress-copy">Preparing…</p></div>
+        <div class="empty-report" id="report">Connect your OpenSwim Pro to begin.</div>
+      </section>
+    </main>
+
+    <dialog id="wrong-device-dialog">
+      <form method="dialog"><p class="eyebrow">Check the drive</p><h2>That doesn’t look like SWIM PRO.</h2><p id="wrong-device-copy"></p><div class="dialog-actions"><button value="cancel" class="secondary">Choose again</button><button value="confirm" class="primary">Use it anyway</button></div></form>
+    </dialog>
+
+    <footer><span>Files travel directly from the podcast to the folder you choose.</span><a href="/">Back to the Lounge</a></footer>
+    <script type="module" src="./app.js?v=1"></script>
+  </body>
+</html>
