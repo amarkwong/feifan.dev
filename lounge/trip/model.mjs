@@ -108,6 +108,31 @@ export function reconcileConnections(s){
  return s;
 }
 
+// Reorder sibling city stays as whole blocks. Durations, the gaps between
+// itinerary positions and every attached child duration are preserved.
+export function reorderCity(s,id,targetId){
+ const next=structuredClone(s),city=next.items.find(x=>x.id===id&&x.type==='city'),target=next.items.find(x=>x.id===targetId&&x.type==='city');
+ if(!city||!target||city.id===target.id||city.parent!==target.parent)throw Error('Drop this city onto another city in the same country.');
+ const siblings=next.items.filter(x=>x.type==='city'&&x.parent===city.parent).sort((a,b)=>slots(a.start)-slots(b.start));
+ if(siblings.some(c=>c.baseStay)||next.items.some(t=>isTravel(t)&&siblings.some(c=>c.id===t.fromCityId||c.id===t.toCityId)))throw Error('Edit or remove the linked travel card before reordering these cities.');
+ const from=siblings.findIndex(x=>x.id===id),onto=siblings.findIndex(x=>x.id===targetId);
+ if(from<0||onto<0)return next;
+ const gaps=siblings.slice(0,-1).map((item,index)=>Math.max(0,slots(siblings[index+1].start)-end(item)));
+ const [moving]=siblings.splice(from,1);
+ let insertAt=siblings.findIndex(x=>x.id===targetId);
+ if(from<onto)insertAt+=1;
+ siblings.splice(insertAt,0,moving);
+ let cursor=Math.min(...siblings.map(x=>slots(x.start)));
+ for(let index=0;index<siblings.length;index++){
+  const item=siblings[index],newStart=cursor/48;
+  if(slots(item.start)!==cursor)scaleChildren(next.items,item,newStart,item.days);
+  item.start=newStart;
+  if(item.baseStay)item.baseStay.start=newStart;
+  cursor+=slots(item.days)+(gaps[index]||0);
+ }
+ return validate(reconcileConnections(next));
+}
+
 export function change(s,id,patch){
  const next=structuredClone(s),x=next.items.find(x=>x.id===id);if(!x)throw Error('Card not found.');
  const a=patch.start??x.start,d=patch.days??x.days;
