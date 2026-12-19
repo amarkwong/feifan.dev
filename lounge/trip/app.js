@@ -1,6 +1,6 @@
 import {$,isTravel,icon,duration} from './util.mjs';
 import {S,KEY,hooks,ask,notify,commit,get,select,undo,when} from './store.mjs';
-import {STEP,validate,change,chinaStarter} from './model.mjs';
+import {STEP,validate,change,chinaStarter,withConnections} from './model.mjs';
 import {layout,renderBoard} from './board.mjs';
 import {renderInspector,deleteSelected} from './inspector.mjs';
 import {inferRoute} from './actions.mjs';
@@ -9,6 +9,7 @@ import {initSync} from './sync.mjs';
 import {hydrateHotelLogos} from './hotels.mjs';
 import {initAddCard} from './addcard.mjs';
 try{const raw=localStorage.getItem(KEY);if(raw)S.state=validate(JSON.parse(raw))}catch{S.saveError=true}
+S.state=withConnections(S.state);
 for(const x of S.state.items.filter(isTravel)){const route=inferRoute(x.start,x.days);x.departure ||= route.departure;x.arrival ||= route.arrival;x.parent=null;}
 function render(){if(!get())S.selected=null;$('#start').value=S.state.start;$('#end').value=S.state.end;$('#undo').disabled=!S.history.length;renderBoard();hydrateHotelLogos($('#cards'));renderInspector()}
 hooks.render=render;

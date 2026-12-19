@@ -1,3 +1,4 @@
+import {estimateMinutes,connectionSpan} from './estimate.mjs';
 export const DAY=86400000;
 // Photos are either a small resized upload (data URL) or a Wikimedia Commons thumbnail. Nothing else is
 // allowed, which also keeps the page's CSP (img-src) and any rendering of saved plans safe.
@@ -28,6 +29,12 @@ export function validate(s){
   if(x.guests!==undefined&&(!Number.isInteger(x.guests)||x.guests<1||x.guests>12))throw Error('Guests must be between 1 and 12.');
   for(const k of ['brand','roomType','confirmation','airlineName','flightNo','address','currency','depAirport','arrAirport'])if(x[k]!==undefined&&(typeof x[k]!=='string'||x[k].length>300))throw Error('A card detail is too long.');
   if(x.lane!==undefined&&!['country','city'].includes(x.lane))throw Error('Travel alignment must be country or city.');
+  if(x.status!==undefined&&!['unset','confirmed'].includes(x.status))throw Error('A connection is either unset or confirmed.');
+  if(x.mode!==undefined&&!['rail','flight'].includes(x.mode))throw Error('A connection goes by rail or by flight.');
+  if(x.fare!==undefined&&(!x.fare||!/^[A-Z]{3}$/.test(x.fare.currency)||!Number.isFinite(x.fare.low)||!Number.isFinite(x.fare.high)||x.fare.low<0||x.fare.high<x.fare.low||x.fare.high>1e7))throw Error('A fare needs a currency and a price range.');
+  if(x.trainNo!==undefined&&!/^[A-Z0-9]{1,8}$/.test(x.trainNo))throw Error('Train numbers look like G1234.');
+  for(const k of ['carrier','depStation','arrStation','noLink'])if(x[k]!==undefined&&(typeof x[k]!=='string'||x[k].length>300))throw Error('A card detail is too long.');
+  for(const k of ['option','estimate'])if(x[k]!==undefined&&(typeof x[k]!=='object'||x[k]===null||Array.isArray(x[k])||JSON.stringify(x[k]).length>2500))throw Error('A connection detail is invalid.');
   if(x.durationUnit!==undefined&&!['hour','day'].includes(x.durationUnit))throw Error('City duration unit must be hours or days.');
   if(x.flightNo!==undefined&&!/^(?=[A-Z0-9]?[A-Z])[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(x.flightNo))throw Error('Flight numbers look like SQ246.');
   for(const k of ['depAirport','arrAirport'])if(x[k]!==undefined&&!/^[A-Z]{3}$/.test(x[k]))throw Error('Airport codes have three letters, like BNE.');
@@ -68,8 +75,11 @@ function cascadeCityResize(items,city,newStart,newDays){
   for(const c of following){const at=(slots(c.start)+delta)/48;scaleChildren(items,c,at,c.days);c.start=at}
   for(const t of items.filter(isTravel))if(shifted.has(t.fromCityId)&&shifted.has(t.toCityId))t.start=(slots(t.start)+delta)/48;
  }else if(next&&edge<slots(next.start)){
-  const oldEnd=end(next);if(oldEnd-edge<1)throw Error(`${next.title} needs at least 30 minutes.`);
-  next.start=edge/48;next.days=(oldEnd-edge)/48;
+  // A connection between the two stays travels with the shorter stay; the next stay then starts when it ends.
+  const link=items.find(t=>t.status&&isTravel(t)&&t.fromCityId===city.id&&t.toCityId===next.id);
+  if(link&&(link.status==='unset'||slots(link.start)<edge))link.start=edge/48;
+  const at=link?end(link):edge,oldEnd=end(next);if(oldEnd-at<1)throw Error(`${next.title} needs at least 30 minutes.`);
+  next.start=at/48;next.days=(oldEnd-at)/48;
   if(next.baseStay){next.baseStay.start=next.start;next.baseStay.days=next.days}
  }
  const country=items.find(x=>x.id===city.parent),lastEnd=Math.max(edge,...siblings.filter(x=>x.id!==city.id).map(end));
@@ -85,7 +95,7 @@ export function connectionAt(s,day,preferredId=null){
  const from=list[index],to=list[index+1];return {fromCityId:from.id,toCityId:to.id,departure:from.title,arrival:to.title,boundary:(base(from).start+base(from).days+base(to).start)/2};
 }
 
-export function reconcileConnections(s){
+export function reconcileConnections(s,pull=false){
  const incoming=new Map(),outgoing=new Map();
  for(const t of s.items.filter(isTravel)){
   if(!t.fromCityId&&!t.toCityId)continue;
@@ -95,6 +105,7 @@ export function reconcileConnections(s){
   const between=s.items.some(c=>c.type==='city'&&base(c).start>base(from).start&&base(c).start<base(to).start);
   if(between)throw Error('Connect neighbouring city stays, or remove the intervening stay first.');
   if(outgoing.has(from.id)||incoming.has(to.id))throw Error('These cities already have a travel connection. Edit the existing connection.');
+  if(t.status){refreshConnection(t,from,to);t.departure=from.title;t.arrival=to.title;t.parent=null;continue}
   outgoing.set(from.id,t);incoming.set(to.id,t);t.departure=from.title;t.arrival=to.title;t.parent=null;
   for(const c of [from,to])c.baseStay ||= {start:c.start,days:c.days};
  }
@@ -105,6 +116,7 @@ export function reconcileConnections(s){
   if(a!==slots(c.start)||b!==end(c)){scaleChildren(s.items,c,a/48,(b-a)/48);c.start=a/48;c.days=(b-a)/48;}
   if(!inTrip&&!outTrip)delete c.baseStay;
  }
+ settleConnections(s,pull);
  return s;
 }
 
@@ -141,7 +153,7 @@ export function reorderCity(s,id,targetId){
    cursor+=slots(travel.days);
   }else cursor+=boundary?.gap||0;
  }
- for(const travel of boundaries.map(x=>x.travel).filter(Boolean))for(const cityId of [travel.fromCityId,travel.toCityId]){const item=siblings.find(x=>x.id===cityId);item.baseStay={start:item.start,days:item.days}}
+ for(const travel of boundaries.map(x=>x.travel).filter(x=>x&&!x.status))for(const cityId of [travel.fromCityId,travel.toCityId]){const item=siblings.find(x=>x.id===cityId);item.baseStay={start:item.start,days:item.days}}
  return validate(reconcileConnections(next));
 }
 
@@ -161,15 +173,119 @@ export function change(s,id,patch){
  scaleChildren(next.items,x,a,d);
  if(x.type==='country'&&patch.width!==undefined)for(const c of descendants(next.items,id).filter(c=>c.type==='city'))c.width=Math.max(110,Math.min(320,Math.round(c.width*patch.width/x.width)));
  if(x.type==='city'&&patch.title!==undefined&&patch.title!==x.title)for(const child of descendants(next.items,id))if(child.type==='activity'&&child.city===x.title)child.city=patch.title;
- Object.assign(x,patch);return validate(reconcileConnections(next));
+ Object.assign(x,patch);return validate(reconcileConnections(next,patch.days!==undefined||!!(x.status&&isConnection(x))));
 }
-export function insert(s,item){const next=structuredClone(s);next.items.push(structuredClone(item));return validate(reconcileConnections(next))}
+// A real connection added by hand replaces the placeholder for the same pair of stays.
+function dropPlaceholders(next,item){if(item.fromCityId&&item.toCityId&&item.status!=='unset')next.items=next.items.filter(t=>t.id===item.id||!(isUnset(t)&&t.fromCityId===item.fromCityId&&t.toCityId===item.toCityId))}
+export function insert(s,item){const next=structuredClone(s);dropPlaceholders(next,item);next.items.push(structuredClone(item));return validate(reconcileConnections(next))}
 export function remove(s,id){
  const next=structuredClone(s),ids=new Set([id,...descendants(next.items,id).map(x=>x.id)]);
  // Removing a city also removes its connections; the surviving neighbour is restored.
  for(const t of next.items.filter(isTravel))if(ids.has(t.fromCityId)||ids.has(t.toCityId))ids.add(t.id);
  next.items=next.items.filter(x=>!ids.has(x.id));return validate(reconcileConnections(next));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Connection placeholders. Every pair of neighbouring city stays gets a dotted "unset" travel card in
+// the time between them, sized by a distance estimate. Choosing a real train or flight resizes it to the
+// true duration and the later stays move up or down to keep the stays themselves whole. Unlike the older
+// hand-linked connections these do NOT carve time out of the stays (no baseStay), so stays stay editable.
+export const isConnection=x=>isTravel(x)&&!!x.fromCityId&&!!x.toCityId;
+export const isUnset=x=>isConnection(x)&&x.status==='unset';
+const routeKey=(from,to)=>`${from.title}|${to.title}`;
+function cityPair(s,t){return [s.items.find(c=>c.id===t.fromCityId&&c.type==='city'),s.items.find(c=>c.id===t.toCityId&&c.type==='city')]}
+const CLEAR={flightNo:undefined,depAirport:undefined,arrAirport:undefined,depLocal:undefined,arrLocal:undefined,airlineName:undefined,trainNo:undefined,depStation:undefined,arrStation:undefined,carrier:undefined,fare:undefined,option:undefined};
+const kindOf=mode=>mode==='flight'?'Flight':mode==='rail'?'Railway':'Transfer';
+
+/** Properties of a connection that has no chosen service yet (title and sizing come from the cities). */
+function placeholderFields(from,to,mode,minutes){
+ return {kind:kindOf(mode),mode:mode||undefined,status:'unset',title:`${mode==='flight'?'Flight':mode==='rail'?'Rail':'Travel'} · ${from.title} → ${to.title}`,departure:from.title,arrival:to.title,estimate:{minutes,route:routeKey(from,to)},...CLEAR};
+}
+
+/** Create the missing placeholders (mutates and returns s). reconcileConnections then places them. */
+export function ensureConnections(s){
+ const cities=s.items.filter(x=>x.type==='city');
+ for(const parent of new Set(cities.map(c=>c.parent))){
+  const list=cities.filter(c=>c.parent===parent).sort((a,b)=>slots(a.start)-slots(b.start));
+  for(let i=0;i<list.length-1&&s.items.length<170;i++){
+   const from=list[i],to=list[i+1];
+   if(from.noLink===to.id)continue;
+   if(s.items.some(t=>isTravel(t)&&(t.fromCityId===from.id||t.toCityId===to.id)))continue;
+   const minutes=estimateMinutes(from.title,to.title);
+   s.items.push({id:`conn-${from.id}-${to.id}`,type:'logistics',width:190,parent:null,lane:'city',fromCityId:from.id,toCityId:to.id,start:end(from)/48,days:minutes/1440,...placeholderFields(from,to,null,minutes)});
+  }
+ }
+ return s;
+}
+/** A copy of the plan with placeholders added and placed. Falls back to the input if that cannot be done. */
+export function withConnections(s){try{return validate(reconcileConnections(ensureConnections(structuredClone(s))))}catch{return s}}
+
+// A placeholder follows its cities; a confirmed service whose cities changed is no longer valid, so it
+// goes back to a placeholder for the new route.
+function refreshConnection(t,from,to){
+ const route=routeKey(from,to),stale=t.status==='confirmed'&&t.option?.route&&t.option.route!==route,moved=t.status==='unset'&&t.estimate?.route!==route;
+ if(!stale&&!moved)return;
+ const minutes=estimateMinutes(from.title,to.title,t.mode);
+ Object.assign(t,placeholderFields(from,to,t.mode,minutes),{days:minutes/1440});
+}
+
+// Keep each connection between its two stays: an unset one starts when the stay ends (a confirmed one may
+// wait for its real departure), and the arrival stay and everything after it move so the stay starts when
+// the connection ends. Only stays, their children and the connections between them move; other cards
+// (flights home, bookings) keep their times.
+function settleConnections(s,pull){
+ const cities=s.items.filter(x=>x.type==='city');
+ for(const parent of new Set(cities.map(c=>c.parent))){
+  const list=cities.filter(c=>c.parent===parent).sort((a,b)=>slots(a.start)-slots(b.start));
+  for(let i=0;i<list.length-1;i++){
+   const from=list[i],to=list[i+1],t=s.items.find(x=>x.status&&isConnection(x)&&x.fromCityId===from.id&&x.toCityId===to.id);
+   if(!t)continue;
+   if(t.status==='unset'||slots(t.start)<end(from))t.start=end(from)/48;
+   const delta=end(t)-slots(to.start);
+   if(!delta||(delta<0&&!pull))continue;
+   const moving=new Set();
+   for(const c of list.slice(i+1)){moving.add(c.id);for(const d of descendants(s.items,c.id))moving.add(d.id)}
+   for(const x of s.items)if(x.status&&isConnection(x)&&moving.has(x.fromCityId)&&moving.has(x.toCityId))moving.add(x.id);
+   for(const x of s.items)if(moving.has(x.id))x.start=(slots(x.start)+delta)/48;
+   const country=s.items.find(c=>c.id===parent&&c.type==='country');
+   if(country){const last=Math.max(...s.items.filter(x=>moving.has(x.id)||x.parent===country.id).map(end));if(last>end(country))country.days=(last-slots(country.start))/48}
+  }
+ }
+}
+
+const conn=(s,id)=>{const t=s.items.find(x=>x.id===id);if(!t||!isConnection(t))throw Error('Choose a connection between two city stays.');return t};
+/** Pick rail or flight for a placeholder: the slot is re-estimated for that mode. */
+export function setConnectionMode(s,id,mode){
+ const t=conn(s,id),[from,to]=cityPair(s,t);
+ if(!['rail','flight'].includes(mode))throw Error('A connection goes by rail or by flight.');
+ const minutes=estimateMinutes(from.title,to.title,mode);
+ return change(s,id,{...placeholderFields(from,to,mode,minutes),days:minutes/1440});
+}
+/** Forget the chosen service and go back to a dotted placeholder. */
+export function unsetConnection(s,id){
+ const t=conn(s,id),[from,to]=cityPair(s,t),minutes=estimateMinutes(from.title,to.title,t.mode);
+ return change(s,id,{...placeholderFields(from,to,t.mode,minutes),days:minutes/1440});
+}
+const cleanFare=p=>p&&Number.isFinite(p.low)&&Number.isFinite(p.high)&&/^[A-Z]{3}$/.test(p.currency)?{currency:p.currency,low:p.low,high:p.high}:undefined;
+/**
+ * Confirm a placeholder with a real service: {mode, number, departLocal, arriveLocal?, durationMin, carrier?,
+ * fromCode?, toCode?, fromName?, toName?, price?, verified?, sourceUrl?}. The card spans the half-hours
+ * covering the service, so it grows or shrinks to its true duration and the later stays move to match.
+ */
+export function confirmConnection(s,id,opt){
+ const t=conn(s,id),[from,to]=cityPair(s,t),flight=opt.mode==='flight',span=connectionSpan(opt.departLocal,opt.durationMin);
+ if(!span)throw Error('That option has no usable times.');
+ const number=String(opt.number||'').toUpperCase().replace(/\s+/g,'');
+ if(!number)throw Error(`Enter a ${flight?'flight':'train'} number.`);
+ const fare=cleanFare(opt.price),arrive=opt.arriveLocal||new Date(Date.parse(opt.departLocal+':00Z')+opt.durationMin*60000).toISOString().slice(0,16);
+ const first=(Date.parse(span.date+'Z')-stamp(s.start))/DAY*48,start=Math.max(Math.round(first),end(from)),days=Math.max(1,Math.round(first)+span.slots-start);
+ const patch={...CLEAR,start:start/48,days:days/48,mode:flight?'flight':'rail',kind:kindOf(flight?'flight':'rail'),status:'confirmed',estimate:undefined,
+  title:`${flight?'Flight':'Rail'} ${number} · ${from.title} → ${to.title}`,departure:from.title,arrival:to.title,carrier:opt.carrier||undefined,fare,
+  option:{route:routeKey(from,to),mode:flight?'flight':'rail',number,departLocal:opt.departLocal,arriveLocal:arrive,durationMin:opt.durationMin,verified:!!opt.verified,...(safeLink(opt.sourceUrl)?{sourceUrl:opt.sourceUrl}:{})},
+  ...(flight?{flightNo:number,airlineName:opt.carrier||undefined,depAirport:opt.fromCode||undefined,arrAirport:opt.toCode||undefined,depLocal:opt.departLocal,arrLocal:arrive}:{trainNo:number,depStation:opt.fromName||undefined,arrStation:opt.toName||undefined,depLocal:opt.departLocal,arrLocal:arrive})};
+ return change(s,id,patch);
+}
+
 export function blank(){return {version:1,start:'2026-12-26',end:'2027-01-15',items:[]}}
 export function starter(){const s=blank();s.items=[{id:'china',type:'country',title:'China',start:0,days:12,width:130,parent:null},{id:'japan',type:'country',title:'Japan',start:12,days:7,width:130,parent:null}];for(const [id,title,parent,start,days]of[['chengdu','Chengdu','china',0,4],['xian','Xi’an','china',4,3],['xiapu','Xiapu','china',7,4],['fuzhou','Fuzhou','china',11,1],['kyoto','Kyoto','japan',12,3],['tokyo','Tokyo','japan',15,4]])s.items.push({id,type:'city',title,parent,start,days,width:160,country:parent==='china'?'China':'Japan'});s.items.push({id:'homeflight',type:'logistics',title:'Flight home · SQ / CZ',start:19,days:1,width:190,parent:null,kind:'Flight',departure:'Tokyo',arrival:'Brisbane',notes:'Tokyo → Brisbane via Singapore or Guangzhou. Exact flights not selected.'});return validate(s)}
 

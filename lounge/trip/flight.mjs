@@ -35,6 +35,13 @@ export function flightLine(x){
   return `<span class="flight-line"><b class="airline" data-color="${a?.color||'#5b6b64'}" title="${esc(x.airlineName||a?.name||'')}">${esc(a?.code||'')}</b> ${esc(x.flightNo)}${route}</span>`;
 }
 
+/** One-line summary for a confirmed rail connection (all values escaped). */
+export function trainLine(x){
+  if(!x.trainNo)return '';
+  const route=x.depStation&&x.arrStation?` · ${esc(x.depStation)} ${esc(hhmm(x.depLocal))} → ${esc(x.arrStation)} ${esc(hhmm(x.arrLocal))}`:x.depLocal&&x.arrLocal?` · ${esc(hhmm(x.depLocal))} → ${esc(hhmm(x.arrLocal))}`:'';
+  return `<span class="flight-line train-line"><b class="airline train-badge">${esc(x.trainNo)}</b>${route}${x.fare?` · ~${esc(x.fare.currency)} ${esc(x.fare.low)}${x.fare.high>x.fare.low?'–'+esc(x.fare.high):''}`:''}</span>`;
+}
+
 /** Ask the Worker (which holds the API key). Never throws; returns {flights,remaining,source} or {error}. */
 export async function lookupFlight(no,date){
   try{

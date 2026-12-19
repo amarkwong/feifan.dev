@@ -45,6 +45,30 @@ resource "cloudflare_worker_script" "trip" {
     }
   }
 
+  # Rail/flight suggestions (Gemini with Google Search). Same rule: no key, no suggestions.
+  dynamic "secret_text_binding" {
+    for_each = nonsensitive(var.llm_api_key != "") ? [1] : []
+    content {
+      name = "LLM_API_KEY"
+      text = var.llm_api_key
+    }
+  }
+
+  plain_text_binding {
+    name = "LLM_MODEL"
+    text = var.llm_model
+  }
+
+  plain_text_binding {
+    name = "LLM_DAILY_CAP"
+    text = tostring(var.llm_daily_cap)
+  }
+
+  plain_text_binding {
+    name = "LLM_MONTHLY_CAP"
+    text = tostring(var.llm_monthly_cap)
+  }
+
   plain_text_binding {
     name = "FLIGHT_API_GATEWAY"
     text = var.flight_api_gateway

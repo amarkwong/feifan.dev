@@ -3,12 +3,14 @@
 // are SYNTHETIC: replace with a recorded real response once an AeroDataBox key exists.
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json'}});
 const addDay = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
-export const calls = {flight: 0, wikipedia: 0, commons: 0};
+export const calls = {flight: 0, wikipedia: 0, commons: 0, llm: 0};
 
 // number -> [from, to, local dep, utc offset hours, local arr, offset, airline]
 const FLIGHTS = {
   SQ246: [['BNE', 'Brisbane', 'Australia/Brisbane'], ['SIN', 'Singapore Changi', 'Asia/Singapore'], '09:35', 10, '15:20', 8, ['Singapore Airlines', 'SQ']],
   CZ306: [['BNE', 'Brisbane', 'Australia/Brisbane'], ['CAN', 'Guangzhou Baiyun', 'Asia/Shanghai'], '11:00', 10, '18:30', 8, ['China Southern Airlines', 'CZ']],
+  MU5301: [['SHA', 'Shanghai Hongqiao', 'Asia/Shanghai'], ['CTU', 'Chengdu Tianfu', 'Asia/Shanghai'], '09:10', 8, '12:30', 8, ['China Eastern Airlines', 'MU']],
+  CA4501: [['SHA', 'Shanghai Hongqiao', 'Asia/Shanghai'], ['CTU', 'Chengdu Tianfu', 'Asia/Shanghai'], '14:25', 8, '17:50', 8, ['Air China', 'CA']],
 };
 const hm = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 function stamp(date, local, offset) { // -> {local: '2026-12-26 09:35+10:00', utc: '2026-12-25 23:35Z'}
@@ -31,13 +33,26 @@ export function flightBody(no, date) {
   }];
 }
 
-export async function fakeFetcher(input) {
+export async function fakeFetcher(input, init) {
   const url = new URL(typeof input === 'string' ? input : input.url);
   if (url.hostname === 'prod.api.market' || url.hostname === 'aerodatabox.p.rapidapi.com') {
     calls.flight++;
     const m = url.pathname.match(/\/flights\/number\/([A-Z0-9]+)\/(\d{4}-\d{2}-\d{2})$/);
     const body = m && flightBody(m[1], m[2]);
     return body ? json(body) : new Response(null, {status: 204});
+  }
+  if (url.hostname === 'generativelanguage.googleapis.com') {
+    calls.llm++;
+    const body = JSON.parse(init?.body ?? '{}'), prompt = body.contents?.[0]?.parts?.[0]?.text || '';
+    const date = (prompt.match(/on (\d{4}-\d{2}-\d{2})/) || [])[1] || '2026-12-30', flight = /flights/.test(prompt.split('\n')[0]);
+    const options = flight
+      ? [{number: 'MU5301', carrier: 'China Eastern', fromCode: 'SHA', toCode: 'CTU', departLocal: `${date}T09:10`, arriveLocal: `${date}T12:30`, priceLow: 700, priceHigh: 1100},
+         {number: 'HU0000', carrier: 'Invented Air', fromCode: 'SHA', toCode: 'CTU', departLocal: `${date}T11:00`, arriveLocal: `${date}T14:10`, priceLow: 600, priceHigh: 900},
+         {number: 'CA4501', carrier: 'Air China', fromCode: 'SHA', toCode: 'CTU', departLocal: `${date}T14:25`, arriveLocal: `${date}T17:50`, priceLow: 650, priceHigh: 1000}]
+      : [{number: 'G7001', carrier: 'China Railway', fromName: 'Hongqiao', toName: 'Destination', departLocal: `${date}T08:12`, arriveLocal: `${date}T09:03`, priceLow: 54, priceHigh: 55},
+         {number: 'D3125', carrier: 'China Railway', fromName: 'Hongqiao', toName: 'Destination', departLocal: `${date}T13:40`, arriveLocal: `${date}T15:02`, priceLow: 49, priceHigh: 52},
+         {number: 'BAD!', departLocal: 'tomorrow', arriveLocal: 'later'}];
+    return json({candidates: [{content: {parts: [{text: 'Here you go:\n```json\n' + JSON.stringify({options}) + '\n```'}]}, groundingMetadata: {groundingChunks: [{web: {uri: 'https://www.12306.cn/en/'}}, {web: {uri: 'http://insecure.example/x'}}]}}]});
   }
   if (url.hostname === 'en.wikipedia.org') {
     calls.wikipedia++;

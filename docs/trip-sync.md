@@ -91,3 +91,43 @@ Chain logos are mostly non-free, so brand-only searches often find nothing; uplo
 flight API and Wikipedia; nothing in either suite makes a network call to a provider. The dev server
 does the same unless you opt in with `TRIP_LIVE_UPSTREAMS=1 FLIGHT_API_KEY=… npm run dev:trip`.
 Wikimedia thumbnails are stubbed in the browser tests.
+
+## Connections between cities
+
+Every pair of neighbouring city stays gets a **dotted "unset" travel card** between them, sized by a
+distance estimate (`lounge/trip/estimate.mjs`: straight-line distance, rail ≈ 230 km/h, flight ≈ 750 km/h
+plus airport time; unknown cities default to 6 h). Double-click it, choose **Rail** or **Flight**, then
+**Find options**; selecting one turns the card **solid ("confirmed")** and resizes it to the real
+departure → arrival span (snapped outward to the half-hour). The stays keep their length; the arrival stay
+and everything after it move up or down by the difference. Booked flights and other free-standing cards
+do not move, so a plan that was already full can now run past the return boundary (shown with the usual
+warning). Nothing is booked: prices are estimates and the card links nowhere.
+
+- Placeholders are created in `store.commit` and on page load (`withConnections` in `model.mjs`), not inside
+  the pure model functions. Ids are `conn-<fromCityId>-<toCityId>`.
+- Deleting a placeholder marks the departure stay with `noLink`, so it is not recreated for that pair.
+- If the cities around a confirmed card change (reorder, rename), it returns to a placeholder for the new route.
+- Cards you link by hand ("Automatically adjust adjacent city stays") still use the older behaviour, where
+  the connection is carved out of the two stays.
+- Fields on the card: `status` (`unset`/`confirmed`), `mode` (`rail`/`flight`), `estimate`, `option`,
+  `fare`, `trainNo`, plus the existing flight fields for flights.
+
+### Suggestions (Gemini + Google Search)
+
+`GET /api/trip/connections?from=Shanghai&to=Suzhou&date=2026-12-31&mode=rail|flight` (editors only).
+The Worker asks a Gemini model with Google Search for services on that day, then **re-validates every
+field** (number format, same day, arrival after departure, plausible duration, price range). Flights are
+re-checked with the AeroDataBox lookup above: an unknown flight number is dropped and a matching one takes
+the provider's times and is marked *verified*. Rail is never verified; the card says to check 12306.
+No public API exists for 12306, so this is best-effort.
+
+- Results are cached 24 h in D1 (`connection_cache`). Live calls are capped per day and month
+  (`llm_daily_cap` 30, `llm_monthly_cap` 300) using the same counter table as flights; a failed call refunds its count.
+- **Free keys cannot use Google Search** (checked 2026-12-20 against `gemini-3.8-flash`, `gemini-4-helium`, `gemini-4-hydrogen`: every grounded call is refused with 429, plain calls work, and Gemini 4 Carbon is paid-only). Turn on billing for the Gemini project to get 5,000 free grounded searches a month, then $14 per 1,000. Until then the picker shows the explanation and you enter services by hand.
+- Set `llm_api_key` (Google AI Studio key, https://aistudio.google.com/apikey) in the gitignored
+  `infra/terraform.tfvars`, then `terraform apply`. `llm_model` defaults to `gemini-3.8-flash`, **which has not
+  been checked against a live call**: check Google's models page if the first lookup fails. Without a key the
+  picker says suggestions are not set up and you can still **Enter by hand**.
+- The key is sent only to Google in a request header and never appears in responses or errors.
+- Local development uses offline fakes (`scripts/fake-upstreams.mjs`), including one invented flight number
+  that verification must drop. Set `TRIP_LIVE_UPSTREAMS=1 LLM_API_KEY=… FLIGHT_API_KEY=…` to try the real services.

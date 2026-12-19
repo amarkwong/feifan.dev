@@ -30,6 +30,8 @@ const env = {
   DB: db, TRIP_EDITORS: editors,
   FLIGHT_API_KEY: live ? process.env.FLIGHT_API_KEY : 'dev-fake-key',
   FLIGHT_API_GATEWAY: process.env.FLIGHT_API_GATEWAY,
+  LLM_API_KEY: live ? process.env.LLM_API_KEY : 'dev-fake-key', LLM_MODEL: process.env.LLM_MODEL,
+  LLM_DAILY_CAP: live ? process.env.LLM_DAILY_CAP : '1000', LLM_MONTHLY_CAP: live ? process.env.LLM_MONTHLY_CAP : '1000',
   FLIGHT_DAILY_CAP: live ? process.env.FLIGHT_DAILY_CAP : '1000', FLIGHT_MONTHLY_CAP: live ? process.env.FLIGHT_MONTHLY_CAP : '1000',
 };
 const fetcher = live ? fetch : fakeFetcher;

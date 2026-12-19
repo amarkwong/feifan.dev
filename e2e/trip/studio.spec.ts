@@ -120,7 +120,8 @@ test('city duration switches between days and hours and pushes later stays', asy
 
 test('a city beyond the return boundary stays visible with a dashed warning', async ({ join }) => {
   const { page, errors } = await join(OWNER);
-  await page.dblclick('[data-id="shanghai-return"]', { position: { x: 20, y: 20 } });
+  // The booked flight home (MU715) now overlaps the end of this stay, so click near its top edge.
+  await page.dblclick('[data-id="shanghai-return"]', { position: { x: 20, y: 2 } });
   await page.fill('input[name=duration]', '3');
   await page.click('#edit-form button[type=submit]');
   await expect(page.locator('[data-id="shanghai-return"]')).toHaveClass(/overflow/);
@@ -163,6 +164,9 @@ test('a 30-minute rail card has an interactive hover summary', async ({ join }) 
   await page.click('#edit-form button[type=submit]');
   await page.click('#detail');
   const rail=page.locator('.card.travel').filter({hasText:'Shanghai → Suzhou'});
+  // Connection placeholders move this card below the fold; scroll first, because scrolling hides the tooltip.
+  await rail.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
   await rail.hover();
   const tip=page.locator('#card-tooltip');
   await expect(tip).toBeVisible();

@@ -202,6 +202,31 @@ variable "flight_monthly_cap" {
   default     = 150
 }
 
+variable "llm_api_key" {
+  type        = string
+  description = "Google Gemini API key (AI Studio) for the trip planner's rail/flight suggestions. Empty keeps suggestions off. Set it only in the gitignored terraform.tfvars (or TF_VAR_llm_api_key)"
+  default     = ""
+  sensitive   = true
+}
+
+variable "llm_model" {
+  type        = string
+  description = "Gemini model id used for connection suggestions. Check Google's models page; the default has not been verified against a live call"
+  default     = "gemini-3.8-flash"
+}
+
+variable "llm_daily_cap" {
+  type        = number
+  description = "Most live suggestion requests per day across all editors (cached repeats are free)"
+  default     = 30
+}
+
+variable "llm_monthly_cap" {
+  type        = number
+  description = "Most live suggestion requests per month; Google's free grounding allowance is 5,000 searches"
+  default     = 300
+}
+
 variable "lounge_friend_hostnames" {
   type        = set(string)
   description = "Browser-based applications protected by the Lounge email allowlist; Jellyfin is deliberately excluded for native-client compatibility"

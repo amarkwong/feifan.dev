@@ -1,5 +1,5 @@
 import {$,fmt} from './util.mjs';
-import {timeAt,validate,chinaStarter} from './model.mjs';
+import {timeAt,validate,chinaStarter,withConnections} from './model.mjs';
 export const KEY='homeward-studio-v1';
 // Shared mutable app state. Modules read/write S.* instead of file-level variables.
 export const S={state:chinaStarter(),history:[],selected:null,tab:'country',filter:'',zoom:0,scale:24,drag:null,ghost:null,toastTimer:null,saveError:false,geometry:new Map(),pending:null,confirmAction:null};
@@ -11,7 +11,7 @@ export function undo(){if(!S.history.length)return;S.state=S.history.pop();persi
 export const when=n=>{const t=timeAt(S.state.start,n);return `${fmt(t.slice(0,10))} ${t.slice(11)}`};
 export function notify(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(S.toastTimer);S.toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),4200)}
 export function persist(remote=false){try{localStorage.setItem(KEY,JSON.stringify(S.state));$('#saved').textContent='Saved on this device'}catch{$('#saved').textContent='Storage unavailable · export to save';notify('Browser storage unavailable. Export to keep your plan.')}if(!remote)hooks.persisted()}
-export function commit(next,message){try{validate(next);S.history.push(structuredClone(S.state));if(S.history.length>50)S.history.shift();S.state=next;persist();hooks.render();if(message)notify(message);return true}catch(e){notify(e.message);return false}}
+export function commit(next,message){try{validate(next);next=withConnections(next);S.history.push(structuredClone(S.state));if(S.history.length>50)S.history.shift();S.state=next;persist();hooks.render();if(message)notify(message);return true}catch(e){notify(e.message);return false}}
 export function get(id=S.selected){return S.state.items.find(x=>x.id===id)}
 export function ancestors(x){const arr=[];while(x){arr.unshift(x);x=get(x.parent)}return arr}
 export function context(type){const chain=ancestors(get());return chain.find(x=>x.type===type)||null}

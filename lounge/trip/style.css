@@ -36,3 +36,15 @@ input[name=depAirport],input[name=arrAirport]{text-transform:uppercase}
 .duration-field{display:flex;flex-direction:column;gap:5px}.duration-control{display:grid;grid-template-columns:auto 1fr;gap:8px}.unit-toggle{display:flex;border:1px solid #d0d7c9;border-radius:5px;overflow:hidden}.unit-toggle button{border:0;border-radius:0;background:#fffdf8;padding:7px 10px}.unit-toggle button.active{background:var(--ink);color:white}.card.overflow{border-style:dashed;opacity:.58}.card.overflow.selected{opacity:.85}.trip-boundary{position:absolute;left:0;right:0;border-top:2px dashed var(--red);pointer-events:none;z-index:1}
 .card-tooltip{position:fixed;z-index:90;display:flex;flex-direction:column;gap:3px;min-width:190px;max-width:280px;padding:10px 12px;border:1px solid #96ab9c;border-radius:7px;background:#fffdf8;color:var(--ink);box-shadow:0 8px 28px #173b3030;cursor:pointer}.card-tooltip[hidden]{display:none}.card-tooltip b{font-size:12px}.card-tooltip span{font-size:11px;color:var(--muted)}.card-tooltip small{font-size:9px;color:var(--red)}
 @media(max-width:760px){.add-card{width:38px;height:38px;font-size:24px}.detail-dialog{padding:18px}.board-actions{gap:8px}}
+
+/* Connection placeholders: dotted until a real train or flight is chosen, solid once confirmed. */
+.card.travel.unset{background:repeating-linear-gradient(135deg,#eef2f8ee 0 8px,#e3eaf4ee 8px 16px);border:2px dashed #6d86a5;border-left:2px dashed #6d86a5;color:#3d5775}
+.card.travel.unset .card-kind::after{content:" · unset";font-weight:700;letter-spacing:.04em}
+.card.travel.confirmed{background:#e7edf6;border:2px solid #4f6f93;border-left:4px solid #4f6f93}
+.train-badge{--airline:#2f6b57;background:var(--airline)}
+.connection-picker{margin:0 0 18px;padding:14px;border:1px dashed #9db0c8;border-radius:9px;background:#f4f7fb}.connection-picker.is-confirmed{border-style:solid;border-color:#4f6f93}
+.connection-picker h4{margin:0 0 4px;font-size:13px}.connection-picker .picker-row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
+.connection-picker .picker-row label{display:flex;flex-direction:column;gap:4px;font-size:9px;letter-spacing:1px;color:var(--muted)}.connection-picker input{padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:12px}
+.mode-pills{display:flex;gap:6px}.mode-pills button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.picker-results{display:grid;gap:8px;margin-top:8px}.picker-option{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fffdf8}.picker-option b{font-size:13px}.picker-option small{color:var(--muted)}.picker-option .tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:#e5efe7;color:#2f6b57;font-size:9px;font-weight:700}.picker-option .tag.warn{background:#f5ead7;color:#775d31}
+.picker-note{font-size:10px;color:var(--muted);margin:6px 0 0}.picker-error{font-size:11px;color:#8a523c;margin:6px 0 0}
