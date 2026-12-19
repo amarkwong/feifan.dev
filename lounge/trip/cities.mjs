@@ -32,18 +32,36 @@ export const cityDisplayName=value=>{const c=findCity(value);return c?`${c.name}
 
 const cache=new Map();
 const safeThumbnail=src=>/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[^\s"'<>]+$/.test(src||'');
+// Fallback for cities with no curated photo and no usable Wikipedia image (or any free-form city name):
+// the Worker finds a free-licensed Commons photo, using Gemini only when Wikipedia has nothing good.
+async function workerPhoto(name,country){
+ try{
+  const q=new URLSearchParams({city:name,...(country?{country}:{})});
+  const response=await fetch(`/api/trip/city-photo?${q}`,{credentials:'same-origin'});if(!response.ok)return null;
+  const p=(await response.json()).photo;
+  if(!p||!safeThumbnail(p.src)||!/^https:\/\/commons\.wikimedia\.org\//.test(p.page||''))return null;
+  return {src:p.src,alt:`${name}: ${String(p.title||'photo').replace(/\.\w+$/,'')}`,article:p.page,provider:`Wikimedia Commons · ${p.license} · ${p.artist}`};
+ }catch{return null}
+}
 export async function cityPhoto(value){
- const city=findCity(value);if(!city)return null;
- if(city.localFile)return {src:`assets/${city.localFile}`,alt:city.imageName,article:`https://en.wikipedia.org/wiki/${encodeURIComponent(city.wikiTitle.replace(/ /g,'_'))}`,provider:'Curated Wikimedia Commons photo'};
- if(cache.has(city.name))return cache.get(city.name);
- const promise=(async()=>{try{
-  const q=new URLSearchParams({origin:'*',action:'query',format:'json',redirects:'1',prop:'pageimages',piprop:'thumbnail|name',pithumbsize:'900',pilicense:'free',titles:city.wikiTitle});
-  const response=await fetch(`https://en.wikipedia.org/w/api.php?${q}`);if(!response.ok)return null;
-  const page=Object.values((await response.json()).query?.pages||{})[0],src=page?.thumbnail?.source;
-  return safeThumbnail(src)?{src,alt:`Representative view of ${city.name}`,article:`https://en.wikipedia.org/wiki/${encodeURIComponent((page.title||city.wikiTitle).replace(/ /g,'_'))}`,provider:'Wikipedia PageImages'}:null;
- }catch{return null}})();cache.set(city.name,promise);return promise;
+ const name=String(value||'').trim();if(name.length<2)return null;
+ const city=findCity(name);
+ if(city?.localFile)return {src:`assets/${city.localFile}`,alt:city.imageName,article:`https://en.wikipedia.org/wiki/${encodeURIComponent(city.wikiTitle.replace(/ /g,'_'))}`,provider:'Curated Wikimedia Commons photo'};
+ const key=normalise(name);
+ if(cache.has(key))return cache.get(key);
+ const promise=(async()=>{
+  if(city)try{
+   const q=new URLSearchParams({origin:'*',action:'query',format:'json',redirects:'1',prop:'pageimages',piprop:'thumbnail|name',pithumbsize:'900',pilicense:'free',titles:city.wikiTitle});
+   const response=await fetch(`https://en.wikipedia.org/w/api.php?${q}`);
+   if(response.ok){
+    const page=Object.values((await response.json()).query?.pages||{})[0],src=page?.thumbnail?.source;
+    if(safeThumbnail(src))return {src,alt:`Representative view of ${city.name}`,article:`https://en.wikipedia.org/wiki/${encodeURIComponent((page.title||city.wikiTitle).replace(/ /g,'_'))}`,provider:'Wikipedia PageImages'};
+   }
+  }catch{}
+  return workerPhoto(city?.name||name,city?.country);
+ })();cache.set(key,promise);return promise;
 }
 
 export function hydrateCityPhotos(root=document){
- for(const img of root.querySelectorAll('img[data-city-photo]')){if(img.dataset.loading)return;img.dataset.loading='1';cityPhoto(img.dataset.cityPhoto).then(photo=>{if(photo){img.src=photo.src;img.alt=photo.alt;img.hidden=false}else img.remove()})}
+ for(const img of root.querySelectorAll('img[data-city-photo]')){if(img.dataset.loading)continue;img.dataset.loading='1';cityPhoto(img.dataset.cityPhoto).then(photo=>{if(photo){img.src=photo.src;img.alt=photo.alt;img.hidden=false}else img.remove()})}
 }

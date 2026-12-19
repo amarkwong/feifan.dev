@@ -29,6 +29,8 @@ shares it with your travel partner through a Worker + D1 database.
 
 ## Deploy
 
+> **Note (2026-12-20):** the live `lounge-trip` Worker was deployed with Wrangler / the Workers upload API, not Terraform, so `terraform.tfstate` does not contain it. Do not `terraform apply` `trip.tf` without first importing the D1 database, Worker and route, or it will create a second database. Update the Worker by uploading `infra/trip-worker.js` and keeping the existing bindings.
+
 1. Add your two emails to the (gitignored) `infra/terraform.tfvars`:
    `trip_editors = ["you@example.com", "partner@example.com"]`
 2. `cd infra && terraform plan` then `terraform apply`.
@@ -123,6 +125,7 @@ No public API exists for 12306, so this is best-effort.
 
 - Results are cached 24 h in D1 (`connection_cache`). Live calls are capped per day and month
   (`llm_daily_cap` 30, `llm_monthly_cap` 300) using the same counter table as flights; a failed call refunds its count.
+- **Search must actually run.** A long "reply with only JSON" prompt made the model skip the search tool and answer from memory, so the prompt is phrased as a question to search for, and the Worker **refuses any answer that carries no grounding sources**. Sources are shown by site name. Checked 2026-12-20 with `gemini-3.8-flash`: Shanghai→Suzhou rail and Shanghai→Chengdu flights each took 40–46 s and returned five services with sources (two runs of the same query did not return identical trains, so treat results as a starting point and check 12306).
 - **Free keys cannot use Google Search** (checked 2026-12-20 against `gemini-3.8-flash`, `gemini-4-helium`, `gemini-4-hydrogen`: every grounded call is refused with 429, plain calls work, and Gemini 4 Carbon is paid-only). Turn on billing for the Gemini project to get 5,000 free grounded searches a month, then $14 per 1,000. Until then the picker shows the explanation and you enter services by hand.
 - Set `llm_api_key` (Google AI Studio key, https://aistudio.google.com/apikey) in the gitignored
   `infra/terraform.tfvars`, then `terraform apply`. `llm_model` defaults to `gemini-3.8-flash`, **which has not
@@ -131,3 +134,13 @@ No public API exists for 12306, so this is best-effort.
 - The key is sent only to Google in a request header and never appears in responses or errors.
 - Local development uses offline fakes (`scripts/fake-upstreams.mjs`), including one invented flight number
   that verification must drop. Set `TRIP_LIVE_UPSTREAMS=1 LLM_API_KEY=… FLIGHT_API_KEY=…` to try the real services.
+
+### City hero photos
+
+`GET /api/trip/city-photo?city=Yangshuo&country=China`. The page uses, in order: a curated asset in `lounge/trip/assets`
+(11 cities), the city's Wikipedia lead image (catalogue cities, straight from the browser), then this route.
+The Worker tries the city's Wikipedia lead image first; if that file is not a large free-licensed landscape photo it asks
+Gemini (with search) which Wikimedia Commons files show the city, and returns the first one that **Commons itself
+confirms** exists, is freely licensed, at least 1000 px wide and landscape. A made-up file name just fails that check.
+Results (and misses) are cached in D1 (30 days / 1 day); model calls share the connection caps. Any free-form city name
+now gets a photo slot; the details dialog shows the licence and a link to the Commons page.

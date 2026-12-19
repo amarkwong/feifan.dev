@@ -44,6 +44,10 @@ export async function fakeFetcher(input, init) {
   if (url.hostname === 'generativelanguage.googleapis.com') {
     calls.llm++;
     const body = JSON.parse(init?.body ?? '{}'), prompt = body.contents?.[0]?.parts?.[0]?.text || '';
+    if (prompt.includes('Wikimedia Commons')) {
+      const files = prompt.includes('Wuyishan') ? ['File:Ghost invented file.jpg', 'File:Fair use pic.jpg', 'File:Wuyishan view.jpg'] : ['File:Ghost invented file.jpg'];
+      return json({candidates: [{content: {parts: [{text: 'Found these.\n```json\n' + JSON.stringify({files}) + '\n```'}]}, groundingMetadata: {groundingChunks: [{web: {uri: 'https://example.org/x', title: 'commons'}}]}}]});
+    }
     const date = (prompt.match(/on (\d{4}-\d{2}-\d{2})/) || [])[1] || '2026-12-30', flight = /flights/.test(prompt.split('\n')[0]);
     const options = flight
       ? [{number: 'MU5301', carrier: 'China Eastern', fromCode: 'SHA', toCode: 'CTU', departLocal: `${date}T09:10`, arriveLocal: `${date}T12:30`, priceLow: 700, priceHigh: 1100},
@@ -52,13 +56,14 @@ export async function fakeFetcher(input, init) {
       : [{number: 'G7001', carrier: 'China Railway', fromName: 'Hongqiao', toName: 'Destination', departLocal: `${date}T08:12`, arriveLocal: `${date}T09:03`, priceLow: 54, priceHigh: 55},
          {number: 'D3125', carrier: 'China Railway', fromName: 'Hongqiao', toName: 'Destination', departLocal: `${date}T13:40`, arriveLocal: `${date}T15:02`, priceLow: 49, priceHigh: 52},
          {number: 'BAD!', departLocal: 'tomorrow', arriveLocal: 'later'}];
-    return json({candidates: [{content: {parts: [{text: 'Here you go:\n```json\n' + JSON.stringify({options}) + '\n```'}]}, groundingMetadata: {groundingChunks: [{web: {uri: 'https://www.12306.cn/en/'}}, {web: {uri: 'http://insecure.example/x'}}]}}]});
+    return json({candidates: [{content: {parts: [{text: 'I searched the timetable.\n\n```json\n' + JSON.stringify({options}) + '\n```'}]}, groundingMetadata: prompt.includes('NO-SEARCH') ? undefined : {groundingChunks: [{web: {uri: 'https://vertexaisearch.example/redirect/1', title: 'trip.com'}}, {web: {uri: 'https://vertexaisearch.example/redirect/2', title: 'trip.com'}}, {web: {uri: 'http://insecure.example/x', title: 'bad'}}]}}]});
   }
   if (url.hostname === 'en.wikipedia.org') {
     calls.wikipedia++;
     const q = (url.searchParams.get('gsrsearch') || '').toLowerCase();
     const thumb = name => ({source: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${name}/480px-${name}`, width: 480, height: 320});
-    const pages = !q.includes('hyatt') ? [] : [
+    const lead = n => ({pageid: 9, title: n, index: 1, thumbnail: thumb(n.replace(/ /g, '_') + '.jpg'), pageimage: n.replace(/ /g, '_') + '.jpg'});
+    const pages = q.includes('yangshuo') ? [lead('Yangshuo skyline')] : q.includes('wuyishan') ? [lead('Wuyishan map')] : !q.includes('hyatt') ? [] : [
       {pageid: 1, title: 'Park Hyatt Tokyo', index: 1, thumbnail: thumb('Park_Hyatt_Tokyo.jpg'), pageimage: 'Park_Hyatt_Tokyo.jpg'},
       {pageid: 2, title: 'Hyatt', index: 2, thumbnail: thumb('Hyatt_logo.svg.png'), pageimage: 'Hyatt_logo.svg'}, // non-free on Wikipedia, absent from Commons
       {pageid: 3, title: 'Grand Hyatt', index: 3, thumbnail: {source: 'https://example.com/evil.jpg', width: 1, height: 1}, pageimage: 'Evil.jpg'}, // wrong host: dropped
@@ -68,7 +73,11 @@ export async function fakeFetcher(input, init) {
   if (url.hostname === 'commons.wikimedia.org') {
     calls.commons++;
     const titles = (url.searchParams.get('titles') || '').split('|');
-    const pages = titles.map(title => title.includes('Park Hyatt')
+    const photo = (title, over = {}) => ({title, imageinfo: [{url: 'x', thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/${title.slice(5).replace(/ /g, '_')}/900px-${title.slice(5).replace(/ /g, '_')}`, width: 3000, height: 1800, mime: 'image/jpeg', descriptionurl: `https://commons.wikimedia.org/wiki/${title.replace(/ /g, '_')}`, extmetadata: {LicenseShortName: {value: 'CC BY-SA 4.0'}, Artist: {value: '<a href="//x">Li <b>Wei</b></a>'}}, ...over}]});
+    const pages = titles.map(title => title === 'File:Yangshuo skyline.jpg' || title === 'File:Wuyishan view.jpg' ? photo(title)
+      : title === 'File:Wuyishan map.jpg' ? photo(title, {width: 600, height: 900})
+      : title === 'File:Fair use pic.jpg' ? photo(title, {extmetadata: {LicenseShortName: {value: 'Fair use'}}})
+      : title.includes('Park Hyatt')
       ? {title, imageinfo: [{descriptionurl: `https://commons.wikimedia.org/wiki/${title.replace(/ /g, '_')}`, extmetadata: {LicenseShortName: {value: 'CC BY-SA 4.0'}, Artist: {value: '<a href="//x">Jane <b>Doe</b></a> &amp; Co'}}}]}
       : {title, missing: true});
     return json({query: {pages}});

@@ -3,7 +3,7 @@ import {S,when,ask,notify,commit,get,ancestors} from './store.mjs';
 import {STEP,snap,slots,timeAt,offsetAt,addDays,count,descendants,change,remove} from './model.mjs';
 import {cities,activities} from './data.mjs';
 import {photos as landmarks} from './photos.mjs';
-import {citySuggestions,findCity} from './cities.mjs';
+import {citySuggestions,findCity,cityPhoto} from './cities.mjs';
 import {connectionPicker,wireConnectionPicker} from './connections.mjs';
 import {hotelFields,wireHotel,hotelPatch,flightFields,wireFlight,flightPatch} from './cardforms.mjs';
 export function activityInfo(x){return activities.find(a=>a.id===x.activityId)}
@@ -22,8 +22,10 @@ export function renderInspector(){
  <label class="full">CARD WIDTH · VISUAL ONLY<input name="width" type="range" min="110" max="320" step="1" value="${x.width}"></label><label class="full">NOTES<textarea name="notes" maxlength="1000" placeholder="Plans, hotel placeholder, transport details…">${esc(x.notes||'')}</textarea></label>
  </div>${warning?`<p class="date-warning">${esc(warning)}</p>`:''}<div class="editor-actions"><button class="primary" type="submit">Apply changes</button><button type="button" class="delete" id="delete">Remove</button></div></form>
  <p class="editor-note">${travel&&linked?'Connected city edges follow this travel card. Removing it restores their original boundary.':x.type==='city'&&x.baseStay?'This stay is linked to travel. Adjust the travel edge to change the shared boundary.':'Moving carries attached cards; resizing scales their times proportionally.'} Delete removes the selection; Undo restores it.</p>
+ ${x.type==='city'&&!knownCity&&!photo?'<p class="photo-credit" id="city-photo-credit" hidden></p>':''}
  ${photo?`<p class="photo-credit">Photo: ${esc(photo.name)} · ${esc(photo.artist)} · <a href="${esc(photo.source)}" target="_blank" rel="noopener">Source</a> · <a href="${esc(photo.licenseUrl)}" target="_blank" rel="noopener">${esc(photo.license)}</a>. Cropped for display.</p>`:knownCity?`<p class="photo-credit">Representative image supplied by <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(knownCity.wikiTitle.replace(/ /g,'_'))}" target="_blank" rel="noopener">Wikipedia PageImages</a>. Image selection can change at the source.</p>`:''}
  ${a?`<p class="editor-note">${esc(a.detail)}</p>${a.source?`<a class="source-link" href="${esc(a.source)}" target="_blank" rel="noopener">Read source · checked 26 Nov 2026 ↗</a>`:''}`:''}`;
+ if(x.type==='city'&&!knownCity&&!photo)cityPhoto(x.title).then(p=>{const el=$('#city-photo-credit');if(!p||!el||get()?.id!==x.id)return;el.append('Photo: '+p.provider+'. ');const a=document.createElement('a');a.href=p.article;a.target='_blank';a.rel='noopener';a.textContent='Source';el.append(a);el.hidden=false});
  const photoDraft=x.kind==='Hotel'?wireHotel(x):null;if(x.kind==='Flight')wireFlight();if(linked)wireConnectionPicker(x);
  $('#edit-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);try{
   let start=offsetAt(S.state.start,f.get('date'));
