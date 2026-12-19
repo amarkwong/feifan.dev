@@ -1,6 +1,6 @@
 import {$,isTravel,duration} from './util.mjs';
 import {S,when,notify,commit,select} from './store.mjs';
-import {STEP,snap,count,change,insert,reorderCity} from './model.mjs';
+import {STEP,snap,count,change,insert,reorderCity} from './model.mjs?v=city-reorder-2';
 import {previewGeometry,renderBoard} from './board.mjs';
 import {parentFor,make} from './actions.mjs';
 export function activateDrag(e,kind,payload){if(e.button!==0||e.target.closest('a,input,textarea,select'))return;S.drag={kind,payload,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,base:structuredClone(S.state),offset:kind==='move'?(e.clientY-$('#canvas').getBoundingClientRect().top)/S.scale-payload.start:0};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up,{once:true});document.addEventListener('pointercancel',cancel,{once:true});}

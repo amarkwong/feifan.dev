@@ -114,10 +114,15 @@ export function reorderCity(s,id,targetId){
  const next=structuredClone(s),city=next.items.find(x=>x.id===id&&x.type==='city'),target=next.items.find(x=>x.id===targetId&&x.type==='city');
  if(!city||!target||city.id===target.id||city.parent!==target.parent)throw Error('Drop this city onto another city in the same country.');
  const siblings=next.items.filter(x=>x.type==='city'&&x.parent===city.parent).sort((a,b)=>slots(a.start)-slots(b.start));
- if(siblings.some(c=>c.baseStay)||next.items.some(t=>isTravel(t)&&siblings.some(c=>c.id===t.fromCityId||c.id===t.toCityId)))throw Error('Edit or remove the linked travel card before reordering these cities.');
  const from=siblings.findIndex(x=>x.id===id),onto=siblings.findIndex(x=>x.id===targetId);
  if(from<0||onto<0)return next;
- const gaps=siblings.slice(0,-1).map((item,index)=>Math.max(0,slots(siblings[index+1].start)-end(item)));
+ // Connections belong to the boundary, not permanently to the city names.
+ // When cities move, the same rail/flight remains in the same route position
+ // and is relabelled to connect the new neighbours.
+ const boundaries=siblings.slice(0,-1).map((item,index)=>{
+  const following=siblings[index+1],travel=next.items.find(t=>isTravel(t)&&t.fromCityId===item.id&&t.toCityId===following.id);
+  return travel?{travel,gap:0}:{travel:null,gap:Math.max(0,slots(following.start)-end(item))};
+ });
  const [moving]=siblings.splice(from,1);
  let insertAt=siblings.findIndex(x=>x.id===targetId);
  if(from<onto)insertAt+=1;
@@ -127,9 +132,16 @@ export function reorderCity(s,id,targetId){
   const item=siblings[index],newStart=cursor/48;
   if(slots(item.start)!==cursor)scaleChildren(next.items,item,newStart,item.days);
   item.start=newStart;
-  if(item.baseStay)item.baseStay.start=newStart;
-  cursor+=slots(item.days)+(gaps[index]||0);
+  delete item.baseStay;
+  cursor+=slots(item.days);
+  const boundary=boundaries[index];
+  if(boundary?.travel){
+   const travel=boundary.travel,following=siblings[index+1];
+   travel.start=cursor/48;travel.fromCityId=item.id;travel.toCityId=following.id;travel.departure=item.title;travel.arrival=following.title;travel.parent=null;
+   cursor+=slots(travel.days);
+  }else cursor+=boundary?.gap||0;
  }
+ for(const travel of boundaries.map(x=>x.travel).filter(Boolean))for(const cityId of [travel.fromCityId,travel.toCityId]){const item=siblings.find(x=>x.id===cityId);item.baseStay={start:item.start,days:item.days}}
  return validate(reconcileConnections(next));
 }
 

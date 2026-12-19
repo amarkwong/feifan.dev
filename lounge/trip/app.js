@@ -4,7 +4,7 @@ import {STEP,validate,change,chinaStarter} from './model.mjs';
 import {layout,renderBoard} from './board.mjs';
 import {renderInspector,deleteSelected} from './inspector.mjs';
 import {inferRoute} from './actions.mjs';
-import {activateDrag,previewDrop,cancel} from './drag.mjs';
+import {activateDrag,previewDrop,cancel} from './drag.mjs?v=city-reorder-2';
 import {initSync} from './sync.mjs';
 import {hydrateHotelLogos} from './hotels.mjs';
 import {initAddCard} from './addcard.mjs';
